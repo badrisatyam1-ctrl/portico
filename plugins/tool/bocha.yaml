@@ -1,0 +1,21 @@
+# Source: https://open.bochaai.com, https://open.bochaai.com/pricing
+# Read: 2026-12-01. Check the vendor before relying on endpoints or prices.
+id: search-bocha
+kind: tool
+category: web-search@1
+name: Bocha web search
+upstream:
+  url: https://api.bochaai.com/v1/web-search
+  map: { query: query, count: max_results, freshness: time_range }
+provides: { mcp_tool: web_search, rest: /v1/search, stand_in: web_search }
+supply:
+  api_key: { secret: true }
+  plan: { name: pay-as-you-go }
+  egress: direct-mainland-china
+  data_leaves_region: false
+meter:
+  - dim: request
+    quantity: 1
+    price: { currency: CNY, per_unit: 0.01 }
+credential: org
+defaults: { entitled: everyone, quota: { requests_per_day: 200 } }
