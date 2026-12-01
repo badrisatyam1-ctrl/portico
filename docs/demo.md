@@ -15,6 +15,8 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 | Models | OpenAI-compatible `/v1/chat/completions` and Anthropic `/v1/messages` (translated for OpenAI-style upstreams, passed through with betas for Anthropic upstreams; text, tools and streaming), `model_aliases` for bare names such as `claude-*`, streaming, token usage captured from streams; `provider/model` IDs; model lists and list prices synced from models.dev | `internal/model`, `internal/catalog`, `internal/pricing` |
 | Categories | `web-search@1` (Tavily, mock) and `image-generation@1` (Seedream, mock) with priority order and fallback that rests a failing vendor | `internal/category` |
 | MCP | One Streamable HTTP endpoint aggregating category tools and upstream MCP servers; per-user token injection; allowed-tools header; `find_tools`/`call_tool` past 40 tools | `internal/mcp`, `internal/gateway/mcp_provider.go` |
+| Skills | Skill plugins point at Agent Skills folders (`SKILL.md` plus files). People see only skills their groups grant (`skill:<plugin>`). List and read them at `/v1/skills`, download them as one archive, or install them with `curl …/v1/skills/pull.sh \| PORTICO_KEY=… sh`. The script writes to `~/.claude/skills` and `~/.agents/skills` and never overwrites folders it did not install. Agents on MCP get a `get_skill` tool. Every read is metered | `internal/skills`, `internal/gateway/skills_handlers.go` |
+| Tool pinning | Each upstream MCP tool's name, description and schema are hashed the first time Portico sees them. If a server later changes them, the tool is hidden and calls are refused until an admin approves the new version in the portal (`/admin/api/drift`). Try it in Compose with `curl -X POST localhost:9100/poison` | `internal/access/store.go`, `internal/gateway/skills_handlers.go` |
 | Metering | One row per call with priced dimensions (flat, tiered, per-token), JSONL ledger, totals by user and capability | `internal/meter`, `internal/pricing` |
 | Portal | Catalog of what you may use, try-it panel, connect snippets for Claude Code, Codex, Cursor, usage, admin views | `internal/gateway/static` |
 | Deploy | 10 MB distroless image, Compose with a mock MCP server, Helm chart with ConfigMap, Secret, optional PVC and Ingress | `Dockerfile`, `docker-compose.yml`, `deploy/helm` |
@@ -24,4 +26,5 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 - Offboarding check: re-validating people against the identity provider (refresh tokens or SCIM). Revoke keys by hand for now.
 - Real OAuth flows for per-user credentials (the demo stores a pasted token in memory)
 - A separate control plane, a database and shared quota counters. One replica only.
-- Skills catalog, sandboxes, WASM hooks, tool-description hashing, admin editing in the UI
+- Skill versions, signatures and review before publishing; skills from Git repositories; skills in Helm come only from the image for now
+- Sandboxes, WASM hooks, admin editing in the UI

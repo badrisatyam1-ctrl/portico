@@ -41,6 +41,7 @@ type Manifest struct {
 	OAuth      *OAuth              `yaml:"oauth" json:"oauth,omitempty"`
 	Tools      map[string][]string `yaml:"tools" json:"tools,omitempty"`
 	Post       map[string]string   `yaml:"post" json:"post,omitempty"`
+	Path       string              `yaml:"path" json:"path,omitempty"` // skill folder, relative to the manifest
 	File       string              `yaml:"-" json:"file"`
 }
 
@@ -105,6 +106,9 @@ func (m *Manifest) Validate() error {
 	}
 	if m.Kind == KindTool && m.Category == "" {
 		return fmt.Errorf("%s: a tool plugin needs a category", m.ID)
+	}
+	if m.Kind == KindSkill && m.Path == "" {
+		return fmt.Errorf("%s: a skill plugin needs a path to its folder", m.ID)
 	}
 	return nil
 }
@@ -243,6 +247,9 @@ func LoadFile(path string) (*Manifest, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	m.File = path
+	if m.Path != "" && !filepath.IsAbs(m.Path) {
+		m.Path = filepath.Join(filepath.Dir(path), m.Path)
+	}
 	if err := m.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

@@ -14,6 +14,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/portico /usr/local/bin/portico
 COPY plugins /etc/portico/plugins
 COPY examples/demo/plugins /etc/portico/demo-plugins
+COPY examples/demo/skills /etc/portico/skills
 COPY examples/demo/portico.yaml /etc/portico/portico.yaml
 COPY --from=build --chown=65532:65532 /out/data /var/lib/portico
 ENV PORTICO_CONFIG=/etc/portico/portico.yaml \

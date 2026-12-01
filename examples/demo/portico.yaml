@@ -48,7 +48,7 @@ groups:
       mcp-feishu-docs: [read, write]
 
   engineering:
-    allow: ["model:*", "tool:web-search", "mcp:*"]
+    allow: ["model:*", "tool:web-search", "mcp:*", "skill:*"]
     tools:
       mcp-demo-docs: [read]
       mcp-feishu-docs: [read]
@@ -57,7 +57,7 @@ groups:
       "model:*":         { tokens: 200000 }
 
   design:
-    allow: ["model:mock/*", "tool:image-generation", "tool:web-search"]
+    allow: ["model:mock/*", "tool:image-generation", "tool:web-search", "skill:skill-portico-connect"]
     quota:
       "tool:image-generation": { output_image: 5 }
       "tool:web-search":       { calls: 5 }

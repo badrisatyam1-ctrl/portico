@@ -117,6 +117,11 @@ func (g *Gateway) upstreamTools(ctx context.Context, p *access.Principal, m *man
 	var out []mcp.Tool
 	for _, t := range tools {
 		if allowed[t.Name] {
+			// Hide a tool whose description or schema changed since it was
+			// pinned, until an admin reviews it (rug-pull protection).
+			if !g.Access.CheckPin(pinKey(m.ID, t.Name), fingerprint(t), t.Description) {
+				continue
+			}
 			t.Name = m.ID + sep + t.Name
 			t.Description = "[" + m.Name + "] " + t.Description
 			out = append(out, t)
@@ -134,6 +139,7 @@ func (pr mcpProvider) ListTools(ctx context.Context) ([]mcp.Tool, error) {
 	if g.Access.Entitled(p, "tool:image-generation") && len(g.Router.Vendors(g.Plugins(), "image-generation")) > 0 {
 		tools = append(tools, imageTool())
 	}
+	tools = append(tools, g.skillTools(p)...)
 	for _, m := range g.Plugins() {
 		if m.Kind != manifest.KindMCP || !g.Access.Entitled(p, "mcp:"+m.ID) || len(m.MissingSecrets()) > 0 {
 			continue
@@ -173,6 +179,8 @@ func (pr mcpProvider) CallTool(ctx context.Context, name string, args map[string
 		}
 		b, _ := json.MarshalIndent(resp, "", "  ")
 		return mcp.Result{Content: []mcp.Content{{Type: "text", Text: string(b)}}, StructuredContent: resp}, nil
+	case "get_skill":
+		return g.callGetSkill(ctx, p, args), nil
 	}
 	pluginID, tool, ok := strings.Cut(name, sep)
 	m := g.plugin(pluginID)
@@ -187,6 +195,11 @@ func (pr mcpProvider) CallTool(ctx context.Context, name string, args map[string
 		return mcp.TextResult(err.Error(), true), nil
 	}
 	allowed := g.allowedTools(p, m)
+	if _, drifted := g.Access.Drifted()[pinKey(m.ID, tool)]; drifted {
+		err := fmt.Errorf("%w: %s changed its definition upstream and is waiting for an admin to review it", access.ErrNotEntitled, name)
+		g.finish(ctx, call, m, "", nil, err)
+		return mcp.TextResult(err.Error(), true), nil
+	}
 	if !allowed[tool] {
 		err := fmt.Errorf("%w: tool %s on %s", access.ErrNotEntitled, tool, m.ID)
 		g.finish(ctx, call, m, "", nil, err)

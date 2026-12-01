@@ -29,6 +29,19 @@ type StoredKey struct {
 type state struct {
 	Keys  []StoredKey            `json:"keys"`
 	Users map[string]config.User `json:"users"` // people provisioned on first OIDC sign-in
+	Pins  map[string]*Pin        `json:"pins"`  // "plugin/tool" -> pinned description hash
+}
+
+// Pin is the approved fingerprint of an upstream MCP tool (name, description,
+// input schema). When the upstream changes it, the tool is hidden until an
+// admin approves the new version.
+type Pin struct {
+	Hash        string    `json:"hash"`
+	Desc        string    `json:"description"`
+	Pending     string    `json:"pending,omitempty"`
+	PendingDesc string    `json:"pending_description,omitempty"`
+	PendingAt time.Time `json:"pending_at,omitempty"`
+	Pinned    time.Time `json:"pinned"`
 }
 
 // store persists self-service keys and provisioned users to a JSON file.
@@ -39,7 +52,7 @@ type store struct {
 }
 
 func openStore(path string) *store {
-	s := &store{path: path, st: state{Users: map[string]config.User{}}}
+	s := &store{path: path, st: state{Users: map[string]config.User{}, Pins: map[string]*Pin{}}}
 	if path == "" {
 		return s
 	}
@@ -47,6 +60,9 @@ func openStore(path string) *store {
 		_ = json.Unmarshal(b, &s.st)
 		if s.st.Users == nil {
 			s.st.Users = map[string]config.User{}
+		}
+		if s.st.Pins == nil {
+			s.st.Pins = map[string]*Pin{}
 		}
 	}
 	return s
@@ -176,4 +192,64 @@ func (s *Service) lookupStored(key string) (StoredKey, bool) {
 		}
 	}
 	return StoredKey{}, false
+}
+
+// CheckPin pins a tool fingerprint on first sight (trust on first use) and
+// reports whether hash matches the pinned one. A mismatch is recorded as
+// pending for an admin to review. Without a store every tool passes.
+func (s *Service) CheckPin(key, hash, desc string) bool {
+	if s.store == nil {
+		return true
+	}
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	p := s.store.st.Pins[key]
+	switch {
+	case p == nil:
+		s.store.st.Pins[key] = &Pin{Hash: hash, Desc: desc, Pinned: time.Now().UTC()}
+		s.store.save()
+		return true
+	case p.Hash == hash:
+		if p.Pending != "" {
+			p.Pending, p.PendingDesc, p.PendingAt = "", "", time.Time{}
+			s.store.save()
+		}
+		return true
+	case p.Pending != hash:
+		p.Pending, p.PendingDesc, p.PendingAt = hash, desc, time.Now().UTC()
+		s.store.save()
+	}
+	return false
+}
+
+// ApprovePin accepts the pending fingerprint of a tool.
+func (s *Service) ApprovePin(key string) bool {
+	if s.store == nil {
+		return false
+	}
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	p := s.store.st.Pins[key]
+	if p == nil || p.Pending == "" {
+		return false
+	}
+	p.Hash, p.Desc, p.Pending, p.PendingDesc, p.PendingAt, p.Pinned = p.Pending, p.PendingDesc, "", "", time.Time{}, time.Now().UTC()
+	s.store.save()
+	return true
+}
+
+// Drifted lists tools whose upstream fingerprint changed and awaits review.
+func (s *Service) Drifted() map[string]Pin {
+	out := map[string]Pin{}
+	if s.store == nil {
+		return out
+	}
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	for k, p := range s.store.st.Pins {
+		if p.Pending != "" {
+			out[k] = *p
+		}
+	}
+	return out
 }

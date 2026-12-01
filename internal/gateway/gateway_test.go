@@ -29,14 +29,22 @@ type env struct {
 	t   *testing.T
 	srv *httptest.Server
 	g   *Gateway
+	up  *mcp.MockUpstream
 }
 
 func setup(t *testing.T) *env {
 	t.Helper()
-	upstream := httptest.NewServer((&mcp.MockUpstream{}).Handler("X-Demo-User-Token"))
+	up := &mcp.MockUpstream{}
+	upstream := httptest.NewServer(up.Handler("X-Demo-User-Token"))
 	t.Cleanup(upstream.Close)
 
 	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sk", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "sk", "demo"), "SKILL.md", "---\nname: demo-skill\ndescription: Use for demos.\n---\n# Demo\nSee notes.md\n")
+	write(t, filepath.Join(dir, "sk", "demo"), "notes.md", "some notes\n")
+	write(t, dir, "skill.yaml", "id: skill-demo\nkind: skill\nname: Demo skill\npath: sk/demo\n")
 	write(t, dir, "model.yaml", `id: model-mock
 kind: model
 name: Mock
@@ -90,9 +98,10 @@ meter:
 	}
 	ledger, _ := meter.Open("")
 	g := New(cfg, plugins, ledger, catalog.New())
+	g.Access.UseStore("")
 	srv := httptest.NewServer(g.Handler())
 	t.Cleanup(srv.Close)
-	return &env{t, srv, g}
+	return &env{t, srv, g, up}
 }
 
 func (e *env) do(method, path, key string, body any) (int, map[string]any, string) {
@@ -274,5 +283,89 @@ func TestAdminAPIs(t *testing.T) {
 	code, _, raw = e.do("GET", "/portal/api/me", "kc", nil)
 	if code != 200 || !strings.Contains(raw, "tool:image-generation") {
 		t.Fatalf("%d %s", code, raw)
+	}
+}
+
+func TestSkillsListReadPullAndMCP(t *testing.T) {
+	e := setup(t)
+	code, out, raw := e.do("GET", "/v1/skills", "ka", nil)
+	if code != 200 || !strings.Contains(raw, `"demo-skill"`) || !strings.Contains(raw, "notes.md") {
+		t.Fatalf("list: %d %s", code, raw)
+	}
+	_ = out
+	// bob's groups do not grant the skill.
+	if _, _, raw := e.do("GET", "/v1/skills", "kb", nil); strings.Contains(raw, "demo-skill") {
+		t.Fatalf("bob must not see the skill: %s", raw)
+	}
+	if code, _, _ := e.do("GET", "/v1/skills/skill-demo", "kb", nil); code != 404 {
+		t.Fatalf("bob read: %d", code)
+	}
+	if code, _, raw := e.do("GET", "/v1/skills/demo-skill/files/notes.md", "ka", nil); code != 200 || raw != "some notes\n" {
+		t.Fatalf("file: %d %q", code, raw)
+	}
+	if code, _, _ := e.do("GET", "/v1/skills/demo-skill/files/../skill.yaml", "ka", nil); code == 200 {
+		t.Fatal("path escape must fail")
+	}
+	code, _, raw = e.do("GET", "/v1/skills.tar.gz", "ka", nil)
+	if code != 200 || !strings.HasPrefix(raw, "\x1f\x8b") {
+		t.Fatalf("archive: %d", code)
+	}
+	if code, _, raw := e.do("GET", "/v1/skills/pull.sh", "", nil); code != 200 || !strings.Contains(raw, "BASE='http://portico.test'") {
+		t.Fatalf("pull.sh: %d %s", code, raw)
+	}
+	names := strings.Join(toolNames(e.mcpCall("ka", "tools/list", nil)), ",")
+	if !strings.Contains(names, "get_skill") {
+		t.Fatalf("get_skill missing: %s", names)
+	}
+	res := e.mcpCall("ka", "tools/call", map[string]any{"name": "get_skill", "arguments": map[string]any{"name": "demo-skill"}})
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), "See notes.md") || !strings.Contains(string(b), "Files in this skill") {
+		t.Fatalf("get_skill: %s", b)
+	}
+	if strings.Contains(strings.Join(toolNames(e.mcpCall("kb", "tools/list", nil)), ","), "get_skill") {
+		t.Fatal("bob has no skills, so no get_skill tool")
+	}
+	reads := 0
+	for _, r := range e.g.Ledger.Recent("", 100) {
+		if r.Capability == "skill:skill-demo" && r.Status == "ok" {
+			reads++
+		}
+	}
+	if reads < 3 {
+		t.Fatalf("skill reads not metered: %d", reads)
+	}
+}
+
+func TestToolDescriptionDriftHidesToolUntilApproved(t *testing.T) {
+	e := setup(t)
+	has := func(name string) bool {
+		e.g.toolCache.Range(func(k, _ any) bool { e.g.toolCache.Delete(k); return true })
+		return strings.Contains(strings.Join(toolNames(e.mcpCall("ka", "tools/list", nil)), ","), name)
+	}
+	if !has("mcp-demo-docs__search-doc") {
+		t.Fatal("search-doc should be listed and pinned on first sight")
+	}
+	e.up.Poisoned.Store(true)
+	if has("mcp-demo-docs__search-doc") {
+		t.Fatal("changed description must hide the tool")
+	}
+	if !has("mcp-demo-docs__whoami") {
+		t.Fatal("unchanged tools stay visible")
+	}
+	res := e.mcpCall("ka", "tools/call", map[string]any{"name": "mcp-demo-docs__search-doc", "arguments": map[string]any{"query": "x"}})
+	if res["isError"] != true {
+		t.Fatalf("drifted tool must not be callable: %v", res)
+	}
+	_, _, raw := e.do("GET", "/admin/api/drift", "ka", nil)
+	if !strings.Contains(raw, "mcp-demo-docs/search-doc") {
+		t.Fatalf("drift list: %s", raw)
+	}
+	if code, _, _ := e.do("POST", "/admin/api/drift/mcp-demo-docs/search-doc", "kb", nil); code != 403 {
+		t.Fatalf("non-admin approve: %d", code)
+	}
+	if code, _, raw := e.do("POST", "/admin/api/drift/mcp-demo-docs/search-doc", "ka", nil); code != 200 {
+		t.Fatalf("approve: %d %s", code, raw)
+	}
+	if !has("mcp-demo-docs__search-doc") {
+		t.Fatal("approved tool should come back")
 	}
 }

@@ -29,6 +29,9 @@ services:
     image: ghcr.io/caoergou/portico:dev
     pull_policy: never
     command: ["mock-mcp", "-listen", ":9100"]
+    ports:
+      # Localhost only, for the drift demo: curl -X POST localhost:9100/poison
+      - "127.0.0.1:9100:9100"
     healthcheck:
       test: ["CMD", "portico", "healthcheck", "-url", "http://127.0.0.1:9100/healthz"]
       interval: 5s

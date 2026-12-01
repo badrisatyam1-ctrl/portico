@@ -1,0 +1,4 @@
+id: skill-release-checklist
+kind: skill
+name: Release checklist
+path: ../skills/release-checklist

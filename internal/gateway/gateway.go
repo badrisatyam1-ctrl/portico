@@ -26,6 +26,7 @@ import (
 	"github.com/caoergou/portico/internal/mcp"
 	"github.com/caoergou/portico/internal/meter"
 	"github.com/caoergou/portico/internal/pricing"
+	"github.com/caoergou/portico/internal/skills"
 )
 
 // Version is set at build time.
@@ -44,6 +45,7 @@ type Gateway struct {
 	mu        sync.RWMutex
 	plugins   []*manifest.Manifest
 	upstreams map[string]*mcp.Upstream
+	skills    map[string]*skills.Skill // plugin id -> loaded skill folder
 	toolCache sync.Map // credKey -> cachedTools
 	mcpServer *mcp.Server
 }
@@ -82,9 +84,18 @@ func (g *Gateway) SetPlugins(ps []*manifest.Manifest) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.plugins = ps
+	g.skills = map[string]*skills.Skill{}
 	for _, m := range ps {
 		if m.Kind == manifest.KindMCP && g.upstreams[m.ID] == nil {
 			g.upstreams[m.ID] = mcp.NewUpstream(m.Upstream.URL)
+		}
+		if m.Kind == manifest.KindSkill {
+			sk, err := skills.Load(m.ID, m.Path)
+			if err != nil {
+				slog.Warn("skill not loaded", "plugin", m.ID, "err", err)
+				continue
+			}
+			g.skills[m.ID] = sk
 		}
 	}
 }
@@ -303,6 +314,14 @@ func (g *Gateway) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/api/plugins", g.admin(g.handleAdminPlugins))
 	mux.HandleFunc("GET /admin/api/usage", g.admin(g.handleAdminUsage))
 	mux.HandleFunc("GET /admin/api/hooks", g.admin(g.handleAdminHooks))
+	mux.HandleFunc("GET /admin/api/drift", g.admin(g.handleDrift))
+	mux.HandleFunc("POST /admin/api/drift/{plugin}/{tool}", g.admin(g.handleApproveDrift))
+
+	mux.HandleFunc("GET /v1/skills", g.auth(g.handleSkills))
+	mux.HandleFunc("GET /v1/skills.tar.gz", g.auth(g.handleSkillsArchive))
+	mux.HandleFunc("GET /v1/skills/pull.sh", g.handlePullScript)
+	mux.HandleFunc("GET /v1/skills/{id}", g.auth(g.handleSkill))
+	mux.HandleFunc("GET /v1/skills/{id}/files/{path...}", g.auth(g.handleSkillFile))
 
 	mux.Handle("GET /", portalHandler())
 	return logRequests(mux)
@@ -394,6 +413,15 @@ func (g *Gateway) Capabilities(p *access.Principal) []Capability {
 			if m.Credential == "per_user_oauth" {
 				ok := g.Access.VaultToken(m.ID, p.User) != ""
 				c.Connected = &ok
+			}
+			out = append(out, c)
+		case manifest.KindSkill:
+			cid := "skill:" + m.ID
+			c := Capability{ID: cid, Kind: "skill", Name: m.Name, Plugin: m.ID, Entitled: g.Access.Entitled(p, cid)}
+			if sk := g.skill(m.ID); sk != nil {
+				c.Available, c.Description = true, sk.Description
+			} else {
+				c.Missing = []string{"path: " + m.Path}
 			}
 			out = append(out, c)
 		default:

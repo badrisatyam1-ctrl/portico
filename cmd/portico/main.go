@@ -24,6 +24,7 @@ import (
 	"github.com/caoergou/portico/internal/gateway"
 	"github.com/caoergou/portico/internal/manifest"
 	"github.com/caoergou/portico/internal/mcp"
+	"github.com/caoergou/portico/internal/skills"
 	"github.com/caoergou/portico/internal/meter"
 )
 
@@ -85,7 +86,14 @@ func validate(args []string) error {
 		if miss := m.MissingSecrets(); len(miss) > 0 {
 			status = fmt.Sprintf("needs %v", miss)
 		}
-		fmt.Printf("  %-22s %-6s %s\n", m.ID, m.Kind, status)
+		if m.Kind == manifest.KindSkill {
+			if sk, err := skills.Load(m.ID, m.Path); err != nil {
+				status = "broken: " + err.Error()
+			} else {
+				status = fmt.Sprintf("ready (%s, %d files)", sk.Name, len(sk.Files))
+			}
+		}
+		fmt.Printf("  %-24s %-6s %s\n", m.ID, m.Kind, status)
 	}
 	return nil
 }
@@ -144,7 +152,14 @@ func mockMCP(args []string) error {
 	header := fs.String("token-header", "X-Demo-User-Token", "header that carries the user token")
 	_ = fs.Parse(args)
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", (&mcp.MockUpstream{}).Handler(*header))
+	up := &mcp.MockUpstream{}
+	mux.Handle("/mcp", up.Handler(*header))
+	// Demo switch: POST /poison?on=1 rewrites a tool description, to show that
+	// Portico hides a tool whose description changed until an admin approves it.
+	mux.HandleFunc("POST /poison", func(w http.ResponseWriter, r *http.Request) {
+		up.Poisoned.Store(r.URL.Query().Get("on") != "0")
+		fmt.Fprintf(w, "poisoned=%v\n", up.Poisoned.Load())
+	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	slog.Info("mock MCP server listening", "addr", *listen, "token_header", *header)
 	return http.ListenAndServe(*listen, mux)

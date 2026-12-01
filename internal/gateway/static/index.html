@@ -43,7 +43,7 @@ img.gen{max-width:180px;border-radius:8px;border:1px solid var(--line)}
 
 <div id="app" hidden>
 <nav class="tabs"><button data-t="catalog" class="on">Catalog</button><button data-t="try">Try it</button><button data-t="connect">Connect your agent</button><button data-t="usage">My usage</button><button data-t="admin" id="adminTab" hidden>Admin</button></nav>
-<section id="t-catalog"><div class="card"><h3 style="margin-top:0">What you can use</h3><div id="caps" class="grid"></div></div></section>
+<section id="t-catalog"><div class="card"><h3 style="margin-top:0">What you can use</h3><div id="caps" class="grid"></div><pre id="skillView" hidden></pre></div></section>
 <section id="t-try" hidden>
  <div class="card"><h3 style="margin-top:0">Chat</h3><div class="row"><select id="chatModel"></select><input id="chatMsg" style="flex:1" value="Hello Portico"><button onclick="chat()">Send</button></div><pre id="chatOut" hidden></pre></div>
  <div class="card"><h3 style="margin-top:0">Web search</h3><div class="row"><input id="q" style="flex:1" value="enterprise AI gateway"><button onclick="search()">Search</button></div><div id="searchOut"></div></div>
@@ -51,7 +51,7 @@ img.gen{max-width:180px;border-radius:8px;border:1px solid var(--line)}
 </section>
 <section id="t-connect" hidden><div class="card"><h3 style="margin-top:0">My gateway keys</h3><p class=muted>One key per laptop or script. Portico keeps only a hash, so copy a new key right away.</p><div class=row><input id="keyName" placeholder="e.g. work-laptop"><button onclick="newKey()">Create key</button></div><pre id="newKeyOut" hidden></pre><div class=tw id="keys"></div></div><div class="card"><h3 style="margin-top:0">Connect your agent</h3><div id="snippets"></div></div><div class="card" id="vaultCard"><h3 style="margin-top:0">Accounts that act as you</h3><div id="vault"></div></div></section>
 <section id="t-usage" hidden><div class="card"><h3 style="margin-top:0">Totals</h3><div class="tw" id="myTotals"></div></div><div class="card"><h3 style="margin-top:0">Recent calls</h3><div class="tw" id="myRecent"></div></div></section>
-<section id="t-admin" hidden><div class="card"><h3 style="margin-top:0">Spend by user</h3><div class="tw" id="admUsers"></div></div><div class="card"><h3 style="margin-top:0">Plugins</h3><div class="tw" id="admPlugins"></div></div><div class="card"><h3 style="margin-top:0">Hooks</h3><div class="tw" id="admHooks"></div></div></section>
+<section id="t-admin" hidden><div class="card"><h3 style="margin-top:0">Spend by user</h3><div class="tw" id="admUsers"></div></div><div class="card"><h3 style="margin-top:0">Plugins</h3><div class="tw" id="admPlugins"></div></div><div class="card"><h3 style="margin-top:0">MCP tools waiting for review</h3><p class=muted>Portico pins each upstream tool's name, description and schema the first time it sees them. If a server changes them later, the tool is hidden from everyone until you approve the new version.</p><div class="tw" id="admDrift"></div></div><div class="card"><h3 style="margin-top:0">Hooks</h3><div class="tw" id="admHooks"></div></div></section>
 </div>
 <p class="muted" style="margin-top:28px;font-size:13px">Portico demo · <a href="https://github.com/caoergou/portico">GitHub</a></p>
 </div>
@@ -78,7 +78,8 @@ function renderCaps(){ $('caps').innerHTML=ME.capabilities.map(c=>{
   if(!c.available) tags.push(`<span class="tag no">not configured</span>`);
   if(c.connected===false) tags.push(`<span class="tag no">connect your account</span>`); if(c.connected) tags.push('<span class=tag>connected</span>');
   const lim=(c.limits||[]).map(l=>`<div class=muted style="font-size:12px;margin-top:6px">${esc(l.dim)}: ${l.used} / ${l.per_day} today</div><div class=bar><i style="width:${Math.min(100,100*l.used/l.per_day)}%"></i></div>`).join('');
-  return `<div class="cap ${c.entitled&&c.available?'':'off'}"><div class=k>${esc(c.kind)}</div><h4>${esc(c.name)}</h4><div class=muted style="font-size:12px">${esc(c.description||c.plugin)}</div>${tags.join('')}${lim}</div>`}).join(''); }
+  return `<div class="cap ${c.entitled&&c.available?'':'off'}"><div class=k>${esc(c.kind)}</div><h4>${esc(c.name)}</h4><div class=muted style="font-size:12px">${esc(c.description||c.plugin)}</div>${tags.join('')}${lim}${c.kind==='skill'&&c.entitled&&c.available?`<div style="margin-top:8px"><button class=ghost onclick="viewSkill('${esc(c.plugin)}')">Read SKILL.md</button></div>`:''}</div>`}).join(''); }
+async function viewSkill(id){const o=$('skillView'); o.hidden=false; o.textContent='…'; try{const r=await api('/v1/skills/'+id); o.textContent=r.content+'\n\nFiles: '+r.skill.files.join(', '); o.scrollIntoView({behavior:'smooth'})}catch(e){o.textContent='Error: '+e.message}}
 function renderConnect(){ const u=ME.public_url; if(!KEY){$('snippets').innerHTML='<p class=muted>Create a gateway key above to get ready-to-paste settings.</p>'; renderVault(); return}
  $('snippets').innerHTML=`<p class=muted>Use your key in place of any vendor key. Model IDs look like <code>provider/model</code>.</p>
  <h4>OpenAI-compatible clients and scripts</h4><pre>export OPENAI_BASE_URL=${esc(u)}/v1
@@ -90,7 +91,9 @@ export ANTHROPIC_API_KEY=${esc(KEY)}</pre>
  <h4>Codex (~/.codex/config.toml)</h4><pre>[mcp_servers.portico]
 url = "${esc(u)}/mcp"
 http_headers = { Authorization = "Bearer ${esc(KEY)}" }</pre>
- <h4>Cursor (.cursor/mcp.json)</h4><pre>{ "mcpServers": { "portico": { "url": "${esc(u)}/mcp", "headers": { "Authorization": "Bearer ${esc(KEY)}" } } } }</pre>`; renderVault()}
+ <h4>Cursor (.cursor/mcp.json)</h4><pre>{ "mcpServers": { "portico": { "url": "${esc(u)}/mcp", "headers": { "Authorization": "Bearer ${esc(KEY)}" } } } }</pre>
+ <h4>Skills: install into ~/.claude/skills and ~/.agents/skills</h4><pre>curl -fsSL ${esc(u)}/v1/skills/pull.sh | PORTICO_KEY=${esc(KEY)} sh</pre>
+ <p class=muted>Run it again to update. Folders you made yourself are never overwritten. Agents connected over MCP can also read skills with the <code>get_skill</code> tool.</p>`; renderVault()}
 function renderVault(){
  const per=ME.capabilities.filter(c=>c.credential==='per_user_oauth');
  $('vault').innerHTML=per.length?per.map(c=>`<div class=row id="connect-${esc(c.plugin)}" style="margin:8px 0"><b style="min-width:160px">${esc(c.name)}</b>${c.connected?'<span class=tag>connected</span>':'<span class="tag no">not connected</span>'}
@@ -105,7 +108,10 @@ function table(rows,cols){if(!rows||!rows.length)return '<p class=muted>Nothing 
 async function loadUsage(){const u=await api('/portal/api/usage');
  $('myTotals').innerHTML=table(u.totals,[['Capability',r=>esc(r.capability)],['Calls',r=>r.calls],['Quantities',r=>esc(Object.entries(r.quantities).map(([k,v])=>k+' '+v).join(', '))],['Cost',r=>money(r.cost)]]);
  $('myRecent').innerHTML=table(u.recent,[['Time',r=>new Date(r.time).toLocaleTimeString()],['Capability',r=>esc(r.capability)],['Plugin',r=>esc(r.plugin)],['Status',r=>r.status==='ok'?'ok':`<span class=err>${esc(r.status)}</span>`],['Detail',r=>esc(r.error||r.dims?.map(d=>d.dim+' '+d.quantity).join(', ')||'')],['ms',r=>r.latency_ms]]);}
-async function loadAdmin(){const u=await api('/admin/api/usage'), p=await api('/admin/api/plugins'), h=await api('/admin/api/hooks');
+async function loadDrift(){const d=await api('/admin/api/drift'); const rows=Object.entries(d.drifted||{}).map(([k,v])=>Object.assign({key:k},v));
+ $('admDrift').innerHTML=table(rows,[['Tool',r=>`<code>${esc(r.key)}</code>`],['Changed',r=>new Date(r.pending_at).toLocaleString()],['Approved description',r=>esc(r.description)],['New description',r=>`<b>${esc(r.pending_description)}</b><div class=muted style="font-size:11px">schema or name may also differ · ${esc(r.pending.slice(0,12))}</div>`],['',r=>`<button onclick="approveDrift('${esc(r.key)}')">Approve new version</button>`]])}
+async function approveDrift(k){await api('/admin/api/drift/'+k,{method:'POST'}); loadDrift()}
+async function loadAdmin(){loadDrift(); const u=await api('/admin/api/usage'), p=await api('/admin/api/plugins'), h=await api('/admin/api/hooks');
  $('admUsers').innerHTML=table(u.by_user,[['User',r=>esc(r.user)],['Calls',r=>r.calls],['Cost',r=>money(r.cost)]]);
  $('admPlugins').innerHTML=`<p class=muted>Catalog: ${esc(JSON.stringify(p.catalog))}</p>`+table(p.plugins,[['Plugin',r=>esc(r.id)],['Kind',r=>esc(r.kind)],['Adapter',r=>esc(r.adapter||r.upstream?.protocol||'')],['Status',r=>r.missing_secrets?`<span class=err>set ${esc(r.missing_secrets.join(', '))}</span>`:'ready'],['File',r=>`<span class=muted>${esc(r.file)}</span>`]]);
  $('admHooks').innerHTML=table(h.sort((a,b)=>a.event.localeCompare(b.event)),[['Event',r=>esc(r.event)],['Mode',r=>esc(r.mode)],['Listeners',r=>esc((r.listeners||[]).join(', '))||'<span class=muted>none</span>']]);}
