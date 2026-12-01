@@ -1,0 +1,139 @@
+# Portico
+
+**One entrance to every AI capability your company buys.**
+
+Portico is an open-source enterprise AI gateway. Models, web search, image generation, MCP servers, agent skills, and later sandboxes are all **plugins**. The company buys each capability once. It then decides who may use it and meters every call. Employees find what they need in one catalog and connect it to their agent with one command.
+
+[Website](https://caoergou.github.io/portico/) · [中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Plugin manifest](docs/plugin-manifest.md)
+
+> **Status: vision stage.** This repository holds the design, not working code yet. Read it, open an issue, tell us what your company needs.
+
+## Why
+
+Teams adopting AI agents end up with a pile of separate keys and dashboards:
+
+- an LLM relay for model keys, billed in tokens
+- a few search and image APIs, each with its own invoice
+- MCP servers wired into each laptop by hand, some with personal tokens pasted into config files
+- skills and prompts copied around in chat
+
+No one can answer simple questions. Who can use the image API? What did the search API cost last month, by team? Which MCP tools can write to our documents? When someone leaves, which tokens do we revoke?
+
+Most open-source gateways focus on one of these: model traffic or MCP traffic. Portico puts all of them behind **one identity, one entitlement model, and one meter**, and makes each kind of capability a plugin.
+
+## What it is
+
+| Capability kind | Examples | How agents use it | Metered in |
+|---|---|---|---|
+| Model | Claude, GPT, DeepSeek, Qwen | OpenAI / Anthropic compatible API | tokens |
+| Capability API | web search, image generation, OCR, speech | MCP tool, REST endpoint, or a stand-in tool injected into model requests | calls, images, seconds |
+| MCP server | docs, issue trackers, internal data | one aggregated MCP endpoint with tools on demand | calls |
+| Skill | coding standards, release runbooks | a skill catalog agents read when a task fits | reads |
+| Sandbox *(planned)* | code execution, headless browser | per-session isolated runtime whose egress goes back through Portico | seconds |
+
+**Categories.** Web search, image generation and similar capabilities have one standard interface each. Every vendor is an adapter plugin behind it. Employees ask for "search". Portico picks the vendor, falls back when one is rate-limited, and records the cost.
+
+## Core concepts
+
+| Concept | Meaning |
+|---|---|
+| **Capability** | Something an employee or agent can use |
+| **Plugin** | A package that provides one or more capabilities, described by a manifest |
+| **Supply** | What the company bought: vendor keys, plans, prepaid credits, unit prices, egress route |
+| **Entitlement** | Who (person, group, department) may use which capability, at which quota, down to individual MCP tools |
+| **Meter** | One row per use: who, which capability, which units, what it cost |
+| **Distribution** | Getting capabilities into agents: API endpoints, the MCP endpoint, the skill catalog, client config |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    A[Coding agents<br/>Claude Code · Codex · Cursor]
+    B[Scripts & CI]
+    C[Catalog portal]
+  end
+  subgraph DP[Data plane · stateless]
+    D[Model proxy]
+    E[Capability APIs]
+    F[MCP endpoint]
+    G[Skill reads]
+  end
+  subgraph CP[Control plane]
+    H[Catalog & plugins]
+    I[Supply ledger]
+    J[Entitlements & quotas]
+    K[Per-user credential vault]
+    L[Metering & chargeback]
+  end
+  IdP[(Your OIDC provider)]
+  V[(Vendors & MCP servers)]
+  A & B --> DP
+  C --> CP
+  DP -- config / meter rows --> CP
+  DP --> V
+  IdP -. who is this .-> DP & CP
+```
+
+Every call takes the same five steps: **identify the person → check entitlement → reserve quota → call the plugin → record the meter row.**
+
+- **Identity is only OIDC.** Bring any OIDC provider. Portico keeps people, groups, keys and quotas itself.
+- **Data plane and control plane are separate programs.** The data plane holds no state and scales out. The control plane owns configuration, credentials and the ledger.
+- **Per-user credentials stay in the vault.** When an MCP server needs the employee's own OAuth token, Portico injects it on each call. The agent never sees it.
+
+More in [docs/architecture.md](docs/architecture.md).
+
+## A plugin, in one file
+
+```yaml
+id: search-tavily
+kind: tool
+category: web-search@1
+upstream:
+  url: https://api.tavily.com/search
+  map: { depth: search_depth, max_results: max_results }
+provides: { mcp_tool: web_search, rest: /v1/search, stand_in: web_search }
+supply:
+  api_key: { secret: true }
+  egress: proxy-overseas
+  data_leaves_region: true
+meter:
+  - dim: credit
+    quantity: response.usage.credits     # basic = 1, advanced = 2
+    price: { currency: USD, per_unit: 0.008 }
+credential: org
+defaults: { entitled: everyone, quota: { credits_per_day: 200 } }
+```
+
+Three worked examples (a search API, an image API, and an MCP server with per-user OAuth) are in [docs/plugin-manifest.md](docs/plugin-manifest.md).
+
+## Design principles
+
+1. **Everything is a plugin, even the built-ins.** Turning a plugin off means it is gone: nothing listed, nothing called.
+2. **Standard protocols at the edges.** OpenAI / Anthropic APIs, MCP, and Agent Skills. Any client that speaks them works, and so does any personal hub that can add a remote provider.
+3. **Adapters run out of process.** A misbehaving vendor adapter crashes alone, not the gateway that the whole company depends on.
+4. **One meter for every unit.** Tokens, calls, images and seconds land in the same ledger, so chargeback is one query.
+5. **Least privilege down to the tool.** Read and write tools of an MCP server are granted separately.
+
+## Roadmap
+
+- [ ] Data plane skeleton: OIDC login, gateway keys, model proxy, meter rows
+- [ ] Plugin manifest v1 and loader
+- [ ] Category interfaces: `web-search@1`, `image-generation@1`
+- [ ] Aggregated MCP endpoint with tools on demand and per-user OAuth injection
+- [ ] Skill catalog and distribution
+- [ ] Catalog portal: browse, request, connect, see your usage
+- [ ] Admin console: install plugins, record supply, set entitlements, view spend
+- [ ] Sandboxes as a capability kind
+
+## Prior art and inspiration
+
+Portico borrows ideas from projects that solved parts of this problem well. [magpie](https://github.com/yetone/magpie) showed how to run search vendors, an MCP router and a skill router as plugins under one key limit, for one person's agents. The [Model Context Protocol](https://modelcontextprotocol.io) and [Agent Skills](https://agentskills.io) give the edges a common language. Many LLM and MCP gateways shaped how we think about routing and fallback.
+
+## Contributing
+
+The design is open. Open an issue with your use case, a capability your team needs, or a flaw in the model. Code contributions will be welcome once the skeleton lands.
+
+## License
+
+[Apache-2.0](LICENSE)

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portico — one entrance to every AI capability</title><meta name="description" content="Open-source enterprise AI gateway: models, search, image generation, MCP servers, skills and sandboxes as plugins, with one identity, one entitlement model and one meter.">
+<meta property="og:title" content="Portico — one entrance to every AI capability"><meta property="og:description" content="Open-source enterprise AI gateway: models, search, image generation, MCP servers, skills and sandboxes as plugins, with one identity, one entitlement model and one meter.">
+<link rel="icon" href="data:image/svg+xml,<svg viewBox='0 0 120 96' aria-hidden='true' class='logo'><path d='M8 30 L60 6 L112 30 Z' fill='none' stroke='currentColor' stroke-width='5' stroke-linejoin='round'/><rect x='8' y='34' width='104' height='6' rx='2' fill='currentColor'/><g fill='currentColor'><rect x='16' y='44' width='10' height='38' rx='2'/><rect x='36' y='44' width='10' height='38' rx='2'/><rect x='55' y='44' width='10' height='38' rx='2' class='accent'/><rect x='74' y='44' width='10' height='38' rx='2'/><rect x='94' y='44' width='10' height='38' rx='2'/></g><rect x='4' y='84' width='112' height='7' rx='2' fill='currentColor'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f1e7;--paper:#fffdf8;--ink:#2a241d;--mute:#6f6558;--line:#e2d8c6;--acc:#b4532a;--acc-soft:#f3dccd;--teal:#2f6f6a;--teal-soft:#dcebe8;--code:#2a241d;--codefg:#f6eddf}
+@media (prefers-color-scheme:dark){:root{--bg:#171410;--paper:#211c17;--ink:#efe6d8;--mute:#a89c8b;--line:#3a3229;--acc:#e07a4b;--acc-soft:#3d2619;--teal:#6fb5ad;--teal-soft:#1b302d;--code:#0f0d0a;--codefg:#efe6d8;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "IBM Plex Sans","Noto Sans SC","PingFang SC",system-ui,sans-serif}
+.serif{font-family:"Fraunces","Noto Serif SC","Songti SC",Georgia,serif}
+a{color:var(--acc)}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:24px}
+nav{display:flex;align-items:center;justify-content:space-between;padding-block:20px}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:var(--ink);text-decoration:none}
+nav .brand svg{width:34px;color:var(--ink)}
+nav .links a{margin-left:20px;color:var(--mute);text-decoration:none;font-size:15px}
+nav .links a:hover{color:var(--ink)}
+.logo .accent{fill:var(--acc)}
+header.hero{padding-block:56px 72px;display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:center}
+.pill{display:inline-block;font-size:13px;padding:4px 12px;border-radius:99px;background:var(--acc-soft);color:var(--acc);font-weight:600;margin-bottom:18px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.12;margin:0 0 20px;letter-spacing:-.01em}
+.lead{font-size:19px;color:var(--mute);margin:0 0 30px;max-width:60ch}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none;margin:0 10px 10px 0}
+.btn.primary{background:var(--ink);color:var(--bg)}.btn.ghost{border:1.5px solid var(--ink);color:var(--ink)}
+.hero-art{color:var(--ink)}.hero-art svg{width:100%;max-width:360px;display:block;margin:auto}
+section{padding-block:64px;border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 12px;line-height:1.2}
+.sub{color:var(--mute);max-width:62ch;margin:0 0 34px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px}
+.vs h3{margin:0 0 12px;font-size:20px}
+.vs ul{margin:0;padding:0;list-style:none}.vs li{padding:9px 0;border-bottom:1px dashed var(--line)}.vs li:last-child{border:0}
+.vs .before li::before{content:"✕";color:var(--mute);margin-right:10px}
+.vs .after{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+.vs .after li::before{content:"✓";color:var(--teal);font-weight:700;margin-right:10px}
+.portico{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:28px 24px 20px}
+.pediment{height:56px;background:var(--ink);clip-path:polygon(0 100%,50% 0,100% 100%);border-radius:4px;margin-inline:-6px}
+.entab{height:12px;background:var(--ink);margin:6px -6px 18px;border-radius:3px}
+.cols{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.col{border-left:3px solid var(--ink);border-right:3px solid var(--ink);padding:14px 12px;text-align:center;display:flex;flex-direction:column;gap:6px;min-height:230px}
+.col h3{margin:0;font-size:18px}.col .ex{font-size:14px;color:var(--mute)}.col .how{font-size:14px;margin-top:auto}
+.col .unit{font-size:12px;font-weight:700;color:var(--teal);background:var(--teal-soft);border-radius:99px;padding:2px 8px;align-self:center}
+.col.mid{border-color:var(--acc)}.col.plan{opacity:.75;border-style:dashed}.col .tag{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.08em}
+.stylo{height:12px;background:var(--ink);margin:18px -6px 0;border-radius:3px}
+.cat{display:grid;grid-template-columns:1fr 40px 1fr 40px 1fr;align-items:center;gap:8px}
+.cat .arr{text-align:center;color:var(--acc);font-size:26px;font-weight:700}
+.cat .k{font-size:13px;color:var(--mute)}.cat code{font-size:15px}
+.vend{display:flex;flex-direction:column;gap:8px}.vend span{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:center}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;counter-reset:s}
+.step{position:relative;padding:20px 16px;background:var(--paper);border:1px solid var(--line);margin-right:-1px}
+.step:first-child{border-radius:14px 0 0 14px}.step:last-child{border-radius:0 14px 14px 0}
+.step::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:14px;margin-bottom:8px}
+.step h3{margin:0 0 4px;font-size:18px}.step p{margin:0;font-size:14px;color:var(--mute)}
+.arch{overflow-x:auto}.arch svg{min-width:760px;width:100%;height:auto}
+.arch .box{fill:var(--paper);stroke:var(--line);stroke-width:1.5}.arch .dp{fill:var(--acc-soft);stroke:var(--acc)}.arch .cp{fill:var(--teal-soft);stroke:var(--teal)}
+.arch text{fill:var(--ink);font:14px "IBM Plex Sans","Noto Sans SC",sans-serif}.arch .t{font-weight:700;font-size:15px}.arch .m{fill:var(--mute);font-size:13px}
+.arch .ln{stroke:var(--mute);stroke-width:1.6;fill:none;marker-end:url(#ah)}.arch .dash{stroke-dasharray:5 5}
+.man{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;align-items:start}
+pre{margin:0;background:var(--code);color:var(--codefg);border-radius:14px;padding:20px;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;overflow-x:auto}
+.pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.pr .card h3{margin:0 0 6px;font-size:17px}.pr .card p{margin:0;font-size:15px;color:var(--mute)}
+.rm{list-style:none;padding:0;margin:0;display:grid;gap:10px}.rm li{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.rm li::before{content:"○";color:var(--acc);margin-right:10px}
+.join{text-align:center}.join .sub{margin-inline:auto}
+footer{padding-block:28px 40px;color:var(--mute);font-size:14px;text-align:center;border-top:1px solid var(--line)}
+@media (max-width:820px){header.hero,.vs,.man{grid-template-columns:1fr}.hero-art{display:none}.cols,.flow{grid-template-columns:1fr}.col{min-height:0}
+.step,.step:first-child,.step:last-child{border-radius:12px;margin:0 0 8px}.cat{grid-template-columns:1fr}.cat .arr{transform:rotate(90deg)}nav .links a.hide-sm{display:none}}
+</style></head><body>
+<div class="wrap">
+<nav><a class="brand serif" href="./"><svg viewBox="0 0 120 96" aria-hidden="true" class="logo">
+<path d="M8 30 L60 6 L112 30 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+<rect x="8" y="34" width="104" height="6" rx="2" fill="currentColor"/>
+<g fill="currentColor"><rect x="16" y="44" width="10" height="38" rx="2"/><rect x="36" y="44" width="10" height="38" rx="2"/>
+<rect x="55" y="44" width="10" height="38" rx="2" class="accent"/><rect x="74" y="44" width="10" height="38" rx="2"/><rect x="94" y="44" width="10" height="38" rx="2"/></g>
+<rect x="4" y="84" width="112" height="7" rx="2" fill="currentColor"/></svg>Portico</a><div class="links"><a class="hide-sm" href="#arch">Architecture</a><a class="hide-sm" href="#roadmap">Roadmap</a><a href="zh/">中文</a><a href="https://github.com/caoergou/portico">GitHub</a></div></nav>
+<header class="hero"><div><span class="pill">Vision stage · design open for feedback</span><h1 class="serif">One entrance to every AI capability your company buys.</h1><p class="lead">Portico is an open-source enterprise AI gateway. Models, web search, image generation, MCP servers, agent skills and sandboxes are all plugins. Buy each once, decide who may use it, meter every call. Employees find it in one catalog and connect it to their agent with one command.</p>
+<a class="btn primary" href="https://github.com/caoergou/portico">Star on GitHub</a><a class="btn ghost" href="https://github.com/caoergou/portico/blob/main/docs/architecture.md">Read the design</a></div>
+<div class="hero-art"><svg viewBox="0 0 120 96" aria-hidden="true" class="logo">
+<path d="M8 30 L60 6 L112 30 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+<rect x="8" y="34" width="104" height="6" rx="2" fill="currentColor"/>
+<g fill="currentColor"><rect x="16" y="44" width="10" height="38" rx="2"/><rect x="36" y="44" width="10" height="38" rx="2"/>
+<rect x="55" y="44" width="10" height="38" rx="2" class="accent"/><rect x="74" y="44" width="10" height="38" rx="2"/><rect x="94" y="44" width="10" height="38" rx="2"/></g>
+<rect x="4" y="84" width="112" height="7" rx="2" fill="currentColor"/></svg></div></header>
+<section><div class="vs"><div class="card before"><h3>Today</h3><ul><li>A model relay, billed in tokens</li><li>Search and image APIs, one invoice each</li><li>MCP servers hand-wired on every laptop</li><li>Personal tokens pasted into config files</li><li>Skills copied around in chat</li></ul></div><div class="card after"><h3>With Portico</h3><ul><li>One sign-in through your OIDC provider</li><li>One catalog of everything the company bought</li><li>One entitlement model, down to single MCP tools</li><li>Per-user tokens kept in a vault, injected per call</li><li>One meter for tokens, calls, images and seconds</li></ul></div></div></section>
+<section><h2 class="serif">Five kinds of capability, one roof</h2><p class="sub">Each column is a plugin kind. Add a vendor or a server by installing a plugin, not by changing the gateway.</p>
+<div class="portico"><div class="pediment"></div><div class="entab"></div><div class="cols"><div class="col"><h3>Models</h3><div class="ex">Claude, GPT, DeepSeek, Qwen</div><div class="how">OpenAI / Anthropic API</div><span class="unit">tokens</span></div><div class="col"><h3>Capability APIs</h3><div class="ex">Web search, image generation, OCR, speech</div><div class="how">MCP tool · REST · stand-in tool</div><span class="unit">calls · images · seconds</span></div><div class="col mid"><h3>MCP servers</h3><div class="ex">Docs, issue trackers, internal data</div><div class="how">One aggregated endpoint, tools on demand</div><span class="unit">calls</span></div><div class="col"><h3>Skills</h3><div class="ex">Coding standards, release runbooks</div><div class="how">A catalog agents read when a task fits</div><span class="unit">reads</span></div><div class="col plan"><span class=tag>planned</span><h3>Sandboxes</h3><div class="ex">Code execution, headless browser</div><div class="how">Isolated sessions, egress back through Portico</div><span class="unit">seconds</span></div></div><div class="stylo"></div></div></section>
+<section><h2 class="serif">Ask for “search”, not for a vendor</h2><p class="sub">Search and image generation each have one standard interface. Vendors are adapter plugins behind it. Portico picks one by your order and price, rests a vendor that is rate-limited, and records what it cost.</p>
+<div class="cat"><div class="card"><div class="k">Employee asks</div><code>web_search(query)</code></div><div class="arr">→</div>
+<div class="card" style="border-color:var(--acc)"><div class="k">Portico picks</div><b>order · price · fallback</b></div><div class="arr">→</div>
+<div class="vend"><span>Tavily</span><span>Exa</span><span>Bocha</span></div></div></section>
+<section><h2 class="serif">Every call, five steps</h2><div class="flow" style="margin-top:28px"><div class="step"><h3>Identify</h3><p>Gateway key or OIDC token → a person</p></div><div class="step"><h3>Entitle</h3><p>May this person use this capability, this tool?</p></div><div class="step"><h3>Reserve</h3><p>Hold the expected units against the quota</p></div><div class="step"><h3>Call</h3><p>Inject the company key or the person's own token</p></div><div class="step"><h3>Meter</h3><p>Settle units and cost in one ledger</p></div></div></section>
+<section id="arch"><h2 class="serif">Architecture</h2><p class="sub">Two programs. A stateless data plane serves traffic and scales out. A control plane owns the catalog, supply, entitlements, the credential vault and the ledger. Identity is only OIDC.</p><div class="arch card"><svg viewBox="0 0 900 380" role="img" aria-label="Architecture">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" style="fill:var(--mute)"/></marker></defs>
+<text class="t" x="105" y="70" text-anchor="middle">Clients</text><rect class="box" x="20" y="90" width="170" height="48" rx="8"/><text x="105" y="119" text-anchor="middle">Coding agents</text><rect class="box" x="20" y="160" width="170" height="48" rx="8"/><text x="105" y="189" text-anchor="middle">Scripts &amp; CI</text><rect class="box" x="20" y="230" width="170" height="48" rx="8"/><text x="105" y="259" text-anchor="middle">Catalog portal</text>
+<rect class="dp" x="285" y="34" width="200" height="270" rx="14"/><text class="t" x="385" y="58" text-anchor="middle">Data plane · stateless</text><rect class="box" x="300" y="70" width="170" height="40" rx="8"/><text x="385" y="95" text-anchor="middle">Model proxy</text><rect class="box" x="300" y="122" width="170" height="40" rx="8"/><text x="385" y="147" text-anchor="middle">Capability APIs</text><rect class="box" x="300" y="174" width="170" height="40" rx="8"/><text x="385" y="199" text-anchor="middle">MCP endpoint</text><rect class="box" x="300" y="226" width="170" height="40" rx="8"/><text x="385" y="251" text-anchor="middle">Skill reads</text>
+<rect class="cp" x="545" y="20" width="220" height="300" rx="14"/><text class="t" x="655" y="44" text-anchor="middle">Control plane</text><rect class="box" x="560" y="60" width="190" height="36" rx="8"/><text x="655" y="83" text-anchor="middle">Catalog &amp; plugins</text><rect class="box" x="560" y="106" width="190" height="36" rx="8"/><text x="655" y="129" text-anchor="middle">Supply ledger</text><rect class="box" x="560" y="152" width="190" height="36" rx="8"/><text x="655" y="175" text-anchor="middle">Entitlements &amp; quotas</text><rect class="box" x="560" y="198" width="190" height="36" rx="8"/><text x="655" y="221" text-anchor="middle">Credential vault</text><rect class="box" x="560" y="244" width="190" height="36" rx="8"/><text x="655" y="267" text-anchor="middle">Metering &amp; chargeback</text>
+<path class="ln" d="M190 114 L283 140"/><path class="ln" d="M190 184 L283 184"/><path class="ln" d="M190 254 C 360 360, 520 360, 600 322"/>
+<path class="ln" d="M487 170 L543 170"/>
+<rect class="box" x="790" y="40" width="100" height="70" rx="10"/><text x="840" y="70" text-anchor="middle" class="m">Your OIDC</text><text x="840" y="88" text-anchor="middle" class="m">provider</text>
+<rect class="box" x="790" y="230" width="100" height="70" rx="10"/><text x="840" y="260" text-anchor="middle" class="m">Vendors &amp;</text><text x="840" y="278" text-anchor="middle" class="m">MCP servers</text>
+<path class="ln dash" d="M790 80 L767 80"/><path class="ln" d="M385 304 C 385 360, 700 360, 820 302"/>
+</svg></div></section>
+<section><div class="man"><div><h2 class="serif">A plugin is one file</h2><p class="sub">This one adds a search vendor: where to call it, what the company bought, how to meter it, who gets it by default.</p><a class="btn ghost" href="https://github.com/caoergou/portico/blob/main/docs/plugin-manifest.md">Three worked examples →</a></div><pre>id: search-tavily
+kind: tool
+category: web-search@1
+upstream:
+  url: https://api.tavily.com/search
+provides: { mcp_tool: web_search, rest: /v1/search }
+supply:
+  api_key: { secret: true }
+  egress: proxy-overseas
+meter:
+  - dim: credit
+    quantity: response.usage.credits
+    price: { currency: USD, per_unit: 0.008 }
+credential: org
+defaults: { entitled: everyone, quota: { credits_per_day: 200 } }</pre></div></section>
+<section><h2 class="serif">Design principles</h2><div class="pr" style="margin-top:24px"><div class="card"><h3>Everything is a plugin</h3><p>Even built-ins. Off means gone: nothing listed, nothing called.</p></div><div class="card"><h3>Standard edges</h3><p>OpenAI / Anthropic APIs, MCP, Agent Skills. Any client that speaks them works.</p></div><div class="card"><h3>Adapters out of process</h3><p>A misbehaving vendor adapter crashes alone, never the gateway.</p></div><div class="card"><h3>One meter for every unit</h3><p>Tokens, calls, images and seconds in one ledger. Chargeback is one query.</p></div><div class="card"><h3>Least privilege to the tool</h3><p>Read and write tools of an MCP server are granted separately.</p></div></div></section>
+<section id="roadmap"><h2 class="serif">Roadmap</h2><ul class="rm" style="margin-top:24px"><li>Data plane skeleton: OIDC login, gateway keys, model proxy, meter rows</li><li>Plugin manifest v1 and loader</li><li>Category interfaces: web-search@1, image-generation@1</li><li>Aggregated MCP endpoint with per-user OAuth injection</li><li>Skill catalog and distribution</li><li>Catalog portal and admin console</li><li>Sandboxes as a capability kind</li></ul></section>
+<section class="join"><h2 class="serif">The design is open</h2><p class="sub">Tell us what your company needs, or where the model breaks.</p><a class="btn primary" href="https://github.com/caoergou/portico/issues/new">Open an issue</a></section>
+</div><footer>Apache-2.0 · Inspired by magpie, the Model Context Protocol and Agent Skills</footer></body></html>
