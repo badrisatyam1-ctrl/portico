@@ -25,6 +25,13 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer pk-bob-demo" \
 # web-search@1: Portico picks the vendor and falls back
 curl localhost:8080/v1/search -H "Authorization: Bearer pk-bob-demo" -d '{"query":"ai gateway"}'
 
+# Same model from two providers: Portico picks the order and fails over
+curl -i localhost:8080/v1/chat/completions -H "Authorization: Bearer pk-bob-demo" \
+  -d '{"model":"echo","messages":[{"role":"user","content":"hi #down:mock"}],"provider":{"order":["mock","mock-backup"]}}'
+
+# Install every skill you are granted into ~/.claude/skills and ~/.agents/skills
+curl -fsSL localhost:8080/v1/skills/pull.sh | PORTICO_KEY=pk-bob-demo sh
+
 # Claude Code against Portico (claude-* is mapped by model_aliases)
 ANTHROPIC_BASE_URL=http://localhost:8080 ANTHROPIC_API_KEY=pk-bob-demo claude
 
@@ -53,7 +60,7 @@ Teams adopting AI agents end up with a pile of separate keys and dashboards:
 
 No one can answer simple questions. Who can use the image API? What did the search API cost last month, by team? Which MCP tools can write to our documents? When someone leaves, which tokens do we revoke?
 
-Most open-source gateways focus on one of these: model traffic or MCP traffic. Portico puts all of them behind **one identity, one entitlement model, and one meter**, and makes each kind of capability a plugin.
+Open-source gateways route model traffic, MCP traffic, or, like [agentgateway](https://agentgateway.dev), both. What stays scattered is the rest: search and image APIs bought from vendors, skills, and the record of who may use what and what it cost. Portico puts all of them behind **one identity, one entitlement model, and one meter**, and makes each kind of capability a plugin.
 
 ## What it is
 
@@ -151,12 +158,13 @@ Three worked examples (a search API, an image API, and an MCP server with per-us
 
 ## Roadmap
 
-- [ ] Data plane skeleton: OIDC login, gateway keys, model proxy, meter rows
-- [ ] Plugin manifest v1 and loader
-- [ ] Category interfaces: `web-search@1`, `image-generation@1`
-- [ ] Aggregated MCP endpoint with tools on demand and per-user OAuth injection
-- [ ] Skill catalog and distribution
-- [ ] Catalog portal: browse, request, connect, see your usage
+- [x] Data plane skeleton: OIDC login, gateway keys, model proxy, meter rows *(demo)*
+- [x] Plugin manifest draft and loader *(demo)*
+- [x] Category interfaces: `web-search@1`, `image-generation@1` *(demo)*
+- [x] Aggregated MCP endpoint with tools on demand, per-user token injection and tool pinning *(demo; real OAuth flows to come)*
+- [x] Skill catalog and distribution *(demo; no versions or signatures yet)*
+- [x] Catalog portal: browse, connect, see your usage and budget *(demo; requesting access to come)*
+- [ ] Persistence and more than one replica: database, shared quota counters
 - [ ] Admin console: install plugins, record supply, set entitlements, view spend
 - [ ] Sandboxes as a capability kind
 

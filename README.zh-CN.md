@@ -15,7 +15,7 @@ docker compose up --build
 # 打开 http://localhost:8080，用 pk-alice-demo（管理员）、pk-bob-demo 或 pk-carol-demo 登录
 ```
 
-不需要任何厂商密钥就能跑：模拟模型、模拟搜索、模拟生图，以及一个会回显「网关注入了谁的令牌」的模拟 MCP 服务。在 `.env` 里填上密钥即可接入真实厂商（见 `.env.example`）。Kubernetes 用 `helm install portico deploy/helm/portico`。demo 做了什么、没做什么见 [docs/demo.md](docs/demo.md)（英文）。
+不需要任何厂商密钥就能跑：模拟模型、模拟搜索、模拟生图，以及一个会回显「网关注入了谁的令牌」的模拟 MCP 服务。在 `.env` 里填上密钥即可接入真实厂商（见 `.env.example`）。同一个模型可以由多家供应商提供，网关按顺序选择并自动切换（请求里带 `provider` 对象）；`curl -fsSL localhost:8080/v1/skills/pull.sh | PORTICO_KEY=pk-bob-demo sh` 把你有权限的技能装进本机。Kubernetes 用 `helm install portico deploy/helm/portico`。demo 做了什么、没做什么见 [docs/demo.md](docs/demo.md)（英文）。
 
 ## 为什么要做
 
@@ -28,7 +28,7 @@ docker compose up --build
 
 简单的问题没人答得上来：谁能用生图？上个月搜索按部门花了多少？哪些 MCP 工具能改我们的文档？有人离职，要吊销哪些令牌？
 
-现有开源网关大多只管一块：模型流量或 MCP 流量。Portico 把它们放在**同一套身份、同一套授权、同一个计量**之下，每类能力都是插件。
+开源网关管模型流量、MCP 流量，有的（如 [agentgateway](https://agentgateway.dev)）两样都管。仍然散着的是其余部分：从厂商采购的搜索和生图 API、技能，以及「谁能用什么、花了多少」的记录。Portico 把它们放在**同一套身份、同一套授权、同一个计量**之下，每类能力都是插件。
 
 ## 它是什么
 
