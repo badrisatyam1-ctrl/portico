@@ -25,6 +25,9 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer pk-bob-demo" \
 # web-search@1: Portico picks the vendor and falls back
 curl localhost:8080/v1/search -H "Authorization: Bearer pk-bob-demo" -d '{"query":"ai gateway"}'
 
+# Claude Code against Portico (claude-* is mapped by model_aliases)
+ANTHROPIC_BASE_URL=http://localhost:8080 ANTHROPIC_API_KEY=pk-bob-demo claude
+
 # One MCP endpoint for every tool you are entitled to
 claude mcp add --transport http portico http://localhost:8080/mcp --header "Authorization: Bearer pk-alice-demo"
 ```

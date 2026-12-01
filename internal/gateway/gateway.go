@@ -182,11 +182,13 @@ func principalFrom(ctx context.Context) *access.Principal {
 	return p
 }
 
-func (g *Gateway) auth(next http.HandlerFunc) http.HandlerFunc {
+func (g *Gateway) auth(next http.HandlerFunc) http.HandlerFunc { return g.authWith(writeErr, next) }
+
+func (g *Gateway) authWith(fail func(http.ResponseWriter, error), next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, err := g.Access.Authenticate(access.BearerKey(r))
 		if err != nil {
-			writeErr(w, err)
+			fail(w, err)
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
@@ -212,6 +214,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func writeErr(w http.ResponseWriter, err error) {
+	status, typ := errStatus(w, err)
+	writeJSON(w, status, map[string]any{"error": map[string]string{"message": err.Error(), "type": typ}})
+}
+
+// writeAnthropicErr uses the Anthropic error envelope for /v1/messages.
+func writeAnthropicErr(w http.ResponseWriter, err error) {
+	status, typ := errStatus(w, err)
+	writeJSON(w, status, map[string]any{"type": "error", "error": map[string]string{"type": typ, "message": err.Error()}})
+}
+
+func errStatus(w http.ResponseWriter, err error) (int, string) {
 	status, typ := http.StatusBadGateway, "upstream_error"
 	switch {
 	case errors.Is(err, access.ErrUnauthenticated):
@@ -226,7 +239,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, category.ErrNoVendor):
 		status, typ = http.StatusServiceUnavailable, "no_vendor"
 	}
-	writeJSON(w, status, map[string]any{"error": map[string]string{"message": err.Error(), "type": typ}})
+	return status, typ
 }
 
 var errBadRequest = errors.New("bad request")
@@ -252,6 +265,8 @@ func (g *Gateway) Handler() http.Handler {
 
 	mux.HandleFunc("GET /v1/models", g.auth(g.handleModels))
 	mux.HandleFunc("POST /v1/chat/completions", g.auth(g.handleChat))
+	mux.HandleFunc("POST /v1/messages", g.authWith(writeAnthropicErr, g.handleMessages))
+	mux.HandleFunc("POST /v1/messages/count_tokens", g.authWith(writeAnthropicErr, g.handleCountTokens))
 	mux.HandleFunc("POST /v1/search", g.auth(g.handleSearch))
 	mux.HandleFunc("POST /v1/images/generations", g.auth(g.handleImages))
 	for _, m := range []string{"POST", "GET", "DELETE"} {

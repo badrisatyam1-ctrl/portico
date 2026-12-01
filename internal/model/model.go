@@ -141,6 +141,11 @@ func mock(model string, body map[string]any, stream bool, w http.ResponseWriter)
 			}
 		}
 	}
+	if strings.Contains(last, "#tool") {
+		if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
+			return mockToolCall(model, tools[0], stream, w)
+		}
+	}
 	reply := fmt.Sprintf("[mock %s] You said: %s", model, last)
 	in, out := float64(len(strings.Fields(last))+8), float64(len(strings.Fields(reply)))
 	u := pricing.Usage{"input_tokens": in, "output_tokens": out}
@@ -175,5 +180,33 @@ func mock(model string, body map[string]any, stream bool, w http.ResponseWriter)
 	if fl != nil {
 		fl.Flush()
 	}
+	return u, 200, nil
+}
+
+// mockToolCall answers with a call to the first offered tool, to exercise tool translation.
+func mockToolCall(model string, tool any, stream bool, w http.ResponseWriter) (pricing.Usage, int, error) {
+	fn, _ := tool.(map[string]any)["function"].(map[string]any)
+	name := fmt.Sprint(fn["name"])
+	args := `{"query":"from mock"}`
+	u := pricing.Usage{"input_tokens": 12, "output_tokens": 5}
+	usage := map[string]any{"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17}
+	call := map[string]any{"index": 0, "id": "call_mock_1", "type": "function", "function": map[string]any{"name": name, "arguments": args}}
+	if !stream {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "chatcmpl-mocktool", "object": "chat.completion", "model": model,
+			"choices": []any{map[string]any{"index": 0, "finish_reason": "tool_calls", "message": map[string]any{"role": "assistant", "content": "", "tool_calls": []any{call}}}},
+			"usage": usage})
+		return u, 200, nil
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	for _, chunk := range []map[string]any{
+		{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "call_mock_1", "function": map[string]any{"name": name, "arguments": ""}}}}}}},
+		{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "function": map[string]any{"arguments": args}}}}}}},
+		{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": "tool_calls"}}, "usage": usage},
+	} {
+		b, _ := json.Marshal(chunk)
+		fmt.Fprintf(w, "data: %s\n\n", b)
+	}
+	fmt.Fprint(w, "data: [DONE]\n\n")
 	return u, 200, nil
 }

@@ -11,7 +11,7 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 | Quota | Daily limits per group and dimension (`calls`, `tokens`, `output_image`, …); 429 when used up | `internal/access` |
 | Hooks | Event bus with dispatch modes (bail, serial, waterfall, emit) and disposers; entitlement, quota and metering are ordinary listeners | `internal/hooks` |
 | Plugins | YAML manifests loaded from directories, `${ENV}` expansion, secrets from `PORTICO_SECRET_<ID>_<FIELD>` | `internal/manifest` |
-| Models | OpenAI-compatible `/v1/chat/completions`, streaming, token usage captured from streams; `provider/model` IDs; model lists and list prices synced from models.dev | `internal/model`, `internal/catalog`, `internal/pricing` |
+| Models | OpenAI-compatible `/v1/chat/completions` and Anthropic `/v1/messages` (translated for OpenAI-style upstreams, passed through with betas for Anthropic upstreams; text, tools and streaming), `model_aliases` for bare names such as `claude-*`, streaming, token usage captured from streams; `provider/model` IDs; model lists and list prices synced from models.dev | `internal/model`, `internal/catalog`, `internal/pricing` |
 | Categories | `web-search@1` (Tavily, mock) and `image-generation@1` (Seedream, mock) with priority order and fallback that rests a failing vendor | `internal/category` |
 | MCP | One Streamable HTTP endpoint aggregating category tools and upstream MCP servers; per-user token injection; allowed-tools header; `find_tools`/`call_tool` past 40 tools | `internal/mcp`, `internal/gateway/mcp_provider.go` |
 | Metering | One row per call with priced dimensions (flat, tiered, per-token), JSONL ledger, totals by user and capability | `internal/meter`, `internal/pricing` |
@@ -20,7 +20,6 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 
 ## Not yet
 
-- Anthropic Messages API (`/v1/messages`), so Claude Code cannot use Portico as its model endpoint yet. It can use the MCP endpoint.
 - OIDC sign-in for the portal (config field exists, not wired)
 - Real OAuth flows for per-user credentials (the demo stores a pasted token in memory)
 - A separate control plane, a database and shared quota counters. One replica only.

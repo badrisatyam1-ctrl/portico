@@ -22,6 +22,9 @@ type Config struct {
 	Groups     map[string]Group             `yaml:"groups"`
 	Vault      map[string]map[string]string `yaml:"vault"` // plugin -> user -> token (demo vault)
 	OIDC       *OIDC                        `yaml:"oidc"`
+	// ModelAliases maps model names without a provider (what Claude Code or an
+	// OpenAI SDK sends, e.g. "claude-sonnet-4-5") to provider/model IDs. Keys may use *.
+	ModelAliases map[string]string `yaml:"model_aliases"`
 }
 
 // User is a person known to Portico.

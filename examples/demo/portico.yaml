@@ -1,7 +1,7 @@
 # Portico demo configuration.
 # Every value can come from the environment: ${VAR} or ${VAR:-default}.
 
-listen: ":8080"
+listen: "${PORTICO_LISTEN:-:8080}"
 public_url: ${PORTICO_PUBLIC_URL:-http://localhost:8080}
 
 # Plugins: the community catalog plus demo-only mock plugins.
@@ -13,6 +13,11 @@ plugin_dirs:
 
 ledger: ${PORTICO_LEDGER:-data/ledger.jsonl}
 catalog_url: ${PORTICO_CATALOG_URL:-https://models.dev/api.json}   # "off" for air-gapped demos
+
+# Clients that send bare model names (Claude Code sends claude-*) are mapped here.
+model_aliases:
+  "claude-*": ${PORTICO_CLAUDE_MODEL:-mock/echo}
+  "gpt-*": ${PORTICO_GPT_MODEL:-mock/echo}
 
 users:
   alice: { name: Alice Admin, email: alice@example.com, groups: [admins, engineering] }

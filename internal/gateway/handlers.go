@@ -2,7 +2,9 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"net/http"
 	"strconv"
 	"time"
@@ -25,7 +27,28 @@ func (g *Gateway) handleModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"object": "list", "data": data})
 }
 
+// resolveAlias maps a bare model name to provider/model using model_aliases.
+func (g *Gateway) resolveAlias(id string) string {
+	if strings.Contains(id, "/") {
+		return id
+	}
+	if t, ok := g.Cfg.ModelAliases[id]; ok {
+		return t
+	}
+	best, target := -1, ""
+	for pat, t := range g.Cfg.ModelAliases {
+		if strings.HasSuffix(pat, "*") && strings.HasPrefix(id, strings.TrimSuffix(pat, "*")) && len(pat) > best {
+			best, target = len(pat), t
+		}
+	}
+	if target != "" {
+		return target
+	}
+	return id
+}
+
 func (g *Gateway) findModel(id string) (*manifest.Manifest, string, error) {
+	id = g.resolveAlias(id)
 	provider, name, ok := model.Split(id)
 	if !ok {
 		return nil, "", fmt.Errorf("%w: model must be provider/model, got %q", errBadRequest, id)
@@ -53,7 +76,7 @@ func (g *Gateway) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	id, _ := body["model"].(string)
+	id := g.resolveAlias(fmt.Sprint(body["model"]))
 	m, upstreamModel, err := g.findModel(id)
 	if err != nil {
 		writeErr(w, err)
@@ -67,6 +90,71 @@ func (g *Gateway) handleChat(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Portico-Request-Id", call.RequestID)
 	usage, _, err := model.Proxy(r.Context(), m, upstreamModel, body, w)
 	g.finish(r.Context(), call, m, upstreamModel, usage, err)
+}
+
+// handleMessages serves the Anthropic Messages API. Anthropic upstreams get the
+// request as is; other upstreams get it translated to Chat Completions and back.
+func (g *Gateway) handleMessages(w http.ResponseWriter, r *http.Request) {
+	p := principalFrom(r.Context())
+	var body map[string]any
+	if err := decode(r, &body); err != nil {
+		writeAnthropicErr(w, err)
+		return
+	}
+	asked := fmt.Sprint(body["model"])
+	id := g.resolveAlias(asked)
+	m, upstreamModel, err := g.findModel(id)
+	if err != nil {
+		writeAnthropicErr(w, err)
+		return
+	}
+	call, err := g.begin(r.Context(), p, "model:"+id)
+	if err != nil {
+		writeAnthropicErr(w, err)
+		return
+	}
+	w.Header().Set("X-Portico-Request-Id", call.RequestID)
+	if m.Upstream.Protocol == "anthropic" {
+		usage, _, err := model.ProxyAnthropic(r.Context(), m, upstreamModel, body, r.Header, w)
+		g.finish(r.Context(), call, m, upstreamModel, usage, err)
+		return
+	}
+	oa := model.AnthropicToOpenAI(body)
+	if stream, _ := body["stream"].(bool); stream {
+		tw := model.NewSSETranslator(w, asked)
+		_, _, err := model.Proxy(r.Context(), m, upstreamModel, oa, tw)
+		usage := tw.Finish()
+		g.finish(r.Context(), call, m, upstreamModel, usage, err)
+		return
+	}
+	rec := model.NewRecorder()
+	usage, status, err := model.Proxy(r.Context(), m, upstreamModel, oa, rec)
+	g.finish(r.Context(), call, m, upstreamModel, usage, err)
+	if err != nil || status >= 300 {
+		if status == 0 {
+			status = http.StatusBadGateway
+		}
+		writeJSON(w, status, map[string]any{"type": "error", "error": map[string]string{"type": "upstream_error", "message": strings.TrimSpace(rec.Body.String() + " " + fmt.Sprint(err))}})
+		return
+	}
+	out, err := model.OpenAIToAnthropic(rec.Body.Bytes(), asked)
+	if err != nil {
+		writeAnthropicErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(out)
+}
+
+// handleCountTokens gives a rough estimate (about four characters per token).
+func (g *Gateway) handleCountTokens(w http.ResponseWriter, r *http.Request) {
+	var body map[string]any
+	if err := decode(r, &body); err != nil {
+		writeAnthropicErr(w, err)
+		return
+	}
+	b, _ := json.Marshal(map[string]any{"system": body["system"], "messages": body["messages"], "tools": body["tools"]})
+	writeJSON(w, 200, map[string]any{"input_tokens": len(b)/4 + 1})
 }
 
 func (g *Gateway) handleSearch(w http.ResponseWriter, r *http.Request) {
