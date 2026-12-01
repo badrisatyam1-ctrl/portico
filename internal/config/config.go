@@ -49,6 +49,9 @@ type Group struct {
 	Allow []string                      `yaml:"allow"` // capability patterns, e.g. "model:*", "tool:web-search", "mcp:mcp-feishu-docs"
 	Tools map[string][]string           `yaml:"tools"` // mcp plugin -> tool groups (read, write)
 	Quota map[string]map[string]float64 `yaml:"quota"` // capability pattern -> dim -> per-day limit
+	// Budget caps what one person in the group may spend per calendar month
+	// (UTC), per currency, e.g. {USD: 20, CNY: 100}. Exceeding it returns 402.
+	Budget map[string]float64 `yaml:"budget"`
 }
 
 // OIDC enables sign-in to the portal with an identity provider. Optional in the demo.

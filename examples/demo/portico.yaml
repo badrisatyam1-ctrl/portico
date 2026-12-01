@@ -55,12 +55,14 @@ groups:
     quota:
       "tool:web-search": { calls: 20 }
       "model:*":         { tokens: 200000 }
+    budget: { USD: 5 }                 # per person per month; 402 when used up
 
   design:
     allow: ["model:mock/*", "tool:image-generation", "tool:web-search", "skill:skill-portico-connect"]
     quota:
       "tool:image-generation": { output_image: 5 }
       "tool:web-search":       { calls: 5 }
+    budget: { CNY: 0.5 }               # four mock images at 0.13 CNY, then 402
 
 # Demo vault: per-user tokens for plugins with credential: per_user_oauth.
 # Users can also connect from the portal (stored in memory only).

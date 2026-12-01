@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -37,13 +38,14 @@ type Row struct {
 type Ledger struct {
 	mu   sync.RWMutex
 	f    *os.File
-	rows []Row
-	max  int
+	rows  []Row
+	max   int
+	spend map[string]float64 // "2026-12|user|USD" -> amount, kept for every row ever recorded
 }
 
 // Open creates a ledger. An empty path keeps rows in memory only.
 func Open(path string) (*Ledger, error) {
-	l := &Ledger{max: 5000}
+	l := &Ledger{max: 5000, spend: map[string]float64{}}
 	if path == "" {
 		return l, nil
 	}
@@ -69,6 +71,12 @@ func Open(path string) (*Ledger, error) {
 }
 
 func (l *Ledger) keep(r Row) {
+	month := r.Time.UTC().Format("2006-01")
+	for _, d := range r.Dims {
+		if d.Cost != 0 {
+			l.spend[month+"|"+r.User+"|"+d.Currency] += d.Cost
+		}
+	}
 	l.rows = append(l.rows, r)
 	if len(l.rows) > l.max {
 		l.rows = l.rows[len(l.rows)-l.max:]
@@ -84,6 +92,20 @@ func (l *Ledger) Record(r Row) {
 		b, _ := json.Marshal(r)
 		_, _ = l.f.Write(append(b, '\n'))
 	}
+}
+
+// Spent returns what a user spent in a month ("2006-01"), per currency.
+func (l *Ledger) Spent(user, month string) map[string]float64 {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	out := map[string]float64{}
+	prefix := month + "|" + user + "|"
+	for k, v := range l.spend {
+		if strings.HasPrefix(k, prefix) {
+			out[strings.TrimPrefix(k, prefix)] = v
+		}
+	}
+	return out
 }
 
 // Close flushes the file.

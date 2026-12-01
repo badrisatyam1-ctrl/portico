@@ -73,11 +73,11 @@ func TestMessagesStreamAndToolUse(t *testing.T) {
 func TestMessagesErrorsUseAnthropicEnvelope(t *testing.T) {
 	e := setup(t)
 	code, raw := e.anthropic("nope", map[string]any{"model": "claude-x"})
-	if code != 401 || !strings.Contains(raw, `"type": "error"`) {
+	if code != 401 || !strings.Contains(raw, `"type": "error"`) || !strings.Contains(raw, "authentication_error") {
 		t.Fatalf("%d %s", code, raw)
 	}
 	code, raw = e.anthropic("kc", map[string]any{"model": "mock/echo", "messages": []any{}})
-	if code != 403 || !strings.Contains(raw, "not_entitled") {
+	if code != 403 || !strings.Contains(raw, `"permission_error"`) {
 		t.Fatalf("%d %s", code, raw)
 	}
 }

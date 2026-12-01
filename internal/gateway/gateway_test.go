@@ -55,6 +55,7 @@ meter:
   - dim: tokens
     price: { currency: USD, input_per_mtok: 1, output_per_mtok: 2 }
 `)
+	write(t, dir, "model-b.yaml", "id: model-mock-b\nkind: model\nname: Mock B\ncatalog: { provider: mockb }\nmodels: [echo]\npriority: -1\nupstream: { protocol: mock }\n")
 	write(t, dir, "search.yaml", "id: search-mock\nkind: tool\ncategory: web-search@1\nadapter: mock-search\n")
 	write(t, dir, "search-real.yaml", "id: search-tavily\nkind: tool\ncategory: web-search@1\nadapter: tavily\npriority: -1\nsupply:\n  api_key: { secret: true }\n")
 	write(t, dir, "image.yaml", `id: image-mock
@@ -87,11 +88,13 @@ meter:
 		PublicURL: "http://portico.test",
 		Users: map[string]config.User{
 			"alice": {Groups: []string{"admins"}}, "bob": {Groups: []string{"eng"}}, "carol": {Groups: []string{"design"}},
+			"dan": {Groups: []string{"frugal"}},
 		},
-		Keys: []config.Key{{Key: "ka", User: "alice"}, {Key: "kb", User: "bob"}, {Key: "kc", User: "carol"}},
+		Keys: []config.Key{{Key: "ka", User: "alice"}, {Key: "kb", User: "bob"}, {Key: "kc", User: "carol"}, {Key: "kd", User: "dan"}},
 		Groups: map[string]config.Group{
 			"admins": {Admin: true, Allow: []string{"*"}, Tools: map[string][]string{"mcp-demo-docs": {"read", "write"}}},
 			"eng":    {Allow: []string{"model:*", "tool:web-search", "mcp:*"}, Tools: map[string][]string{"mcp-demo-docs": {"read"}}},
+			"frugal": {Allow: []string{"model:*"}, Budget: map[string]float64{"USD": 1e-9}},
 			"design": {Allow: []string{"tool:image-generation", "tool:web-search"}, Quota: map[string]map[string]float64{"tool:web-search": {"calls": 2}}},
 		},
 		Vault: map[string]map[string]string{"mcp-demo-docs": {"alice": "alice-token"}},
@@ -367,5 +370,91 @@ func TestToolDescriptionDriftHidesToolUntilApproved(t *testing.T) {
 	}
 	if !has("mcp-demo-docs__search-doc") {
 		t.Fatal("approved tool should come back")
+	}
+}
+
+func TestMonthlyBudgetReturns402(t *testing.T) {
+	e := setup(t)
+	msg := map[string]any{"model": "mock/echo", "messages": []any{map[string]any{"role": "user", "content": "hello there"}}}
+	if code, _, raw := e.do("POST", "/v1/chat/completions", "kd", msg); code != 200 {
+		t.Fatalf("first call: %d %s", code, raw)
+	}
+	code, out, raw := e.do("POST", "/v1/chat/completions", "kd", msg)
+	if code != 402 || out["error"].(map[string]any)["type"] != "budget_exhausted" {
+		t.Fatalf("over budget: %d %s", code, raw)
+	}
+	_, _, me := e.do("GET", "/portal/api/me", "kd", nil)
+	if !strings.Contains(me, `"currency": "USD"`) {
+		t.Fatalf("me budgets: %s", me)
+	}
+	req, _ := http.NewRequest("POST", e.srv.URL+"/v1/messages", strings.NewReader(`{"model":"mock/echo","max_tokens":10,"messages":[{"role":"user","content":"hi"}]}`))
+	req.Header.Set("x-api-key", "kd")
+	resp, _ := http.DefaultClient.Do(req)
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 402 || !strings.Contains(string(b), "billing_error") {
+		t.Fatalf("anthropic over budget: %d %s", resp.StatusCode, b)
+	}
+}
+
+func TestProviderRoutingAndFallback(t *testing.T) {
+	e := setup(t)
+	chat := func(body map[string]any) (int, http.Header, string) {
+		b, _ := json.Marshal(body)
+		req, _ := http.NewRequest("POST", e.srv.URL+"/v1/chat/completions", bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer kb")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		e.g.Bus.Wait()
+		return resp.StatusCode, resp.Header, string(raw)
+	}
+	user := func(s string) []any { return []any{map[string]any{"role": "user", "content": s}} }
+
+	// Bare name: served by both providers, plugin priority picks "mock" first.
+	code, h, raw := chat(map[string]any{"model": "echo", "messages": user("hi")})
+	if code != 200 || h.Get("X-Portico-Provider") != "mock" {
+		t.Fatalf("default order: %d %v %s", code, h.Get("X-Portico-Provider"), raw)
+	}
+	// provider.order overrides it.
+	code, h, _ = chat(map[string]any{"model": "echo", "messages": user("hi"), "provider": map[string]any{"order": []string{"mockb"}}})
+	if code != 200 || h.Get("X-Portico-Provider") != "mockb" {
+		t.Fatalf("order: %d %v", code, h.Get("X-Portico-Provider"))
+	}
+	// The first provider is down: fall back to the next one.
+	code, h, raw = chat(map[string]any{"model": "echo", "messages": user("hi #down:mock")})
+	if code != 200 || h.Get("X-Portico-Provider") != "mockb" || h.Get("X-Portico-Fallback-From") != "mock" {
+		t.Fatalf("fallback: %d %v %s", code, h, raw)
+	}
+	// Fallbacks off: the failure is returned as is.
+	code, _, raw = chat(map[string]any{"model": "echo", "messages": user("hi #down:mock"), "provider": map[string]any{"allow_fallbacks": false}})
+	if code != 503 || !strings.Contains(raw, "is down") {
+		t.Fatalf("no fallback: %d %s", code, raw)
+	}
+	// only restricts the providers.
+	code, _, raw = chat(map[string]any{"model": "echo", "messages": user("hi #down:mock"), "provider": map[string]any{"only": []string{"mock"}}})
+	if code != 503 {
+		t.Fatalf("only: %d %s", code, raw)
+	}
+	// Both down: the last failure is returned.
+	code, _, raw = chat(map[string]any{"model": "echo", "messages": user("#down:mock #down:mockb")})
+	if code != 503 || !strings.Contains(raw, "mockb") {
+		t.Fatalf("all down: %d %s", code, raw)
+	}
+	// Each attempt is metered under its own provider.
+	var failed, ok int
+	for _, r := range e.g.Ledger.Recent("bob", 50) {
+		switch {
+		case r.Capability == "model:mock/echo" && r.Status == "error":
+			failed++
+		case r.Capability == "model:mockb/echo" && r.Status == "ok":
+			ok++
+		}
+	}
+	if failed < 2 || ok < 2 {
+		t.Fatalf("ledger: failed=%d ok=%d", failed, ok)
 	}
 }

@@ -31,6 +31,12 @@ func Proxy(ctx context.Context, m *manifest.Manifest, upstreamModel string, body
 	body["model"] = upstreamModel
 	stream, _ := body["stream"].(bool)
 	if m.Upstream.Protocol == "mock" {
+		if b, _ := json.Marshal(body["messages"]); strings.Contains(string(b), "#down:"+m.Provider()) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"error":{"type":"overloaded","message":"mock provider ` + m.Provider() + ` is down"}}`))
+			return nil, http.StatusServiceUnavailable, fmt.Errorf("upstream 503")
+		}
 		return mock(upstreamModel, body, stream, w)
 	}
 	if stream {

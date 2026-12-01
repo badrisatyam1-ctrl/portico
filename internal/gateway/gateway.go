@@ -129,6 +129,10 @@ func (g *Gateway) installBuiltins() {
 		c := p.(*Call)
 		return nil, g.Access.Check(c.Principal, c.Capability)
 	})
+	g.Bus.On(hooks.QuotaReserve, "builtin/budget", 90, func(_ context.Context, p any) (any, error) {
+		c := p.(*Call)
+		return nil, g.checkBudget(c.Principal)
+	})
 	g.Bus.On(hooks.MeterRecord, "builtin/ledger", 100, func(_ context.Context, p any) (any, error) {
 		c := p.(*Call)
 		g.Ledger.Record(meter.Row{
@@ -239,9 +243,26 @@ func writeErr(w http.ResponseWriter, err error) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"message": err.Error(), "type": typ}})
 }
 
-// writeAnthropicErr uses the Anthropic error envelope for /v1/messages.
+// writeAnthropicErr uses the Anthropic error envelope and type names for
+// /v1/messages, so Anthropic SDKs and Claude Code classify errors correctly.
 func writeAnthropicErr(w http.ResponseWriter, err error) {
 	status, typ := errStatus(w, err)
+	switch {
+	case status == 400:
+		typ = "invalid_request_error"
+	case status == 401:
+		typ = "authentication_error"
+	case status == 402:
+		typ = "billing_error"
+	case status == 403:
+		typ = "permission_error"
+	case status == 404:
+		typ = "not_found_error"
+	case status == 429:
+		typ = "rate_limit_error"
+	default:
+		typ = "api_error"
+	}
 	writeJSON(w, status, map[string]any{"type": "error", "error": map[string]string{"type": typ, "message": err.Error()}})
 }
 
@@ -252,6 +273,8 @@ func errStatus(w http.ResponseWriter, err error) (int, string) {
 		status, typ = http.StatusUnauthorized, "unauthenticated"
 	case errors.Is(err, access.ErrNotEntitled):
 		status, typ = http.StatusForbidden, "not_entitled"
+	case errors.Is(err, access.ErrBudget):
+		status, typ = http.StatusPaymentRequired, "budget_exhausted"
 	case errors.Is(err, access.ErrQuota):
 		status, typ = http.StatusTooManyRequests, "quota_exhausted"
 		w.Header().Set("Retry-After", fmt.Sprint(secondsToMidnightUTC()))
@@ -429,5 +452,37 @@ func (g *Gateway) Capabilities(p *access.Principal) []Capability {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })
+	return out
+}
+
+// checkBudget fails when a person has used up a monthly budget in any currency.
+func (g *Gateway) checkBudget(p *access.Principal) error {
+	budgets := g.Access.Budgets(p)
+	if len(budgets) == 0 {
+		return nil
+	}
+	spent := g.Ledger.Spent(p.User, time.Now().UTC().Format("2006-01"))
+	for cur, lim := range budgets {
+		if spent[cur] >= lim {
+			return fmt.Errorf("%w: spent %.4f of %.2f %s this month", access.ErrBudget, spent[cur], lim, cur)
+		}
+	}
+	return nil
+}
+
+// Budget is one monthly cap and what has been spent against it.
+type Budget struct {
+	Currency string  `json:"currency"`
+	Limit    float64 `json:"limit"`
+	Spent    float64 `json:"spent"`
+}
+
+func (g *Gateway) budgets(p *access.Principal) []Budget {
+	spent := g.Ledger.Spent(p.User, time.Now().UTC().Format("2006-01"))
+	var out []Budget
+	for cur, lim := range g.Access.Budgets(p) {
+		out = append(out, Budget{cur, lim, spent[cur]})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Currency < out[j].Currency })
 	return out
 }

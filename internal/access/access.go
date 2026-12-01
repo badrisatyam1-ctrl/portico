@@ -30,6 +30,7 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrNotEntitled     = errors.New("not entitled")
 	ErrQuota           = errors.New("quota exhausted")
+	ErrBudget          = errors.New("budget exhausted")
 )
 
 // Service holds identity, entitlements and quota state.
@@ -175,6 +176,20 @@ func (s *Service) Limits(p *Principal, capability string) []Limit {
 		out = append(out, l)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Dim < out[j].Dim })
+	return out
+}
+
+// Budgets returns the monthly spend caps per currency. When several groups set
+// one for the same currency, the most generous wins.
+func (s *Service) Budgets(p *Principal) map[string]float64 {
+	out := map[string]float64{}
+	for _, g := range p.Groups {
+		for cur, lim := range s.cfg.Groups[g].Budget {
+			if lim > out[cur] {
+				out[cur] = lim
+			}
+		}
+	}
 	return out
 }
 

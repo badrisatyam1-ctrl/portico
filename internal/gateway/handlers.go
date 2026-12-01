@@ -76,20 +76,55 @@ func (g *Gateway) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	id := g.resolveAlias(fmt.Sprint(body["model"]))
-	m, upstreamModel, err := g.findModel(id)
+	pp := providerPrefs(body)
+	cands, err := g.candidates(p, fmt.Sprint(body["model"]), pp)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	call, err := g.begin(r.Context(), p, "model:"+id)
-	if err != nil {
-		writeErr(w, err)
+	// Try providers in order. A provider that fails before sending anything
+	// useful (connection error, 429, 5xx) hands over to the next one.
+	var tried []string
+	for i, c := range cands {
+		call, err := g.begin(r.Context(), p, "model:"+c.id)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		a := newAttempt(w)
+		a.Header().Set("X-Portico-Request-Id", call.RequestID)
+		a.Header().Set("X-Portico-Provider", c.m.Provider())
+		if len(tried) > 0 {
+			a.Header().Set("X-Portico-Fallback-From", strings.Join(tried, ","))
+		}
+		usage, _, err := model.Proxy(r.Context(), c.m, c.upstream, copyBody(body), a)
+		if err != nil && a.status == 0 {
+			err = fmt.Errorf("%s: %w", c.m.Provider(), err)
+		}
+		g.finish(r.Context(), call, c.m, c.upstream, usage, err)
+		if a.committed {
+			return
+		}
+		tried = append(tried, c.m.Provider())
+		if i < len(cands)-1 && (a.status == 0 || retryable(a.status)) {
+			continue
+		}
+		if a.status == 0 {
+			writeErr(w, fmt.Errorf("all providers failed (%s): %v", strings.Join(tried, ", "), err))
+			return
+		}
+		a.release()
 		return
 	}
-	w.Header().Set("X-Portico-Request-Id", call.RequestID)
-	usage, _, err := model.Proxy(r.Context(), m, upstreamModel, body, w)
-	g.finish(r.Context(), call, m, upstreamModel, usage, err)
+}
+
+// copyBody gives each attempt its own request map; Proxy rewrites fields.
+func copyBody(b map[string]any) map[string]any {
+	out := make(map[string]any, len(b))
+	for k, v := range b {
+		out[k] = v
+	}
+	return out
 }
 
 // handleMessages serves the Anthropic Messages API. Anthropic upstreams get the
@@ -102,12 +137,12 @@ func (g *Gateway) handleMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	asked := fmt.Sprint(body["model"])
-	id := g.resolveAlias(asked)
-	m, upstreamModel, err := g.findModel(id)
+	cands, err := g.candidates(p, asked, providerPrefs(body))
 	if err != nil {
 		writeAnthropicErr(w, err)
 		return
 	}
+	m, upstreamModel, id := cands[0].m, cands[0].upstream, cands[0].id
 	call, err := g.begin(r.Context(), p, "model:"+id)
 	if err != nil {
 		writeAnthropicErr(w, err)
@@ -223,6 +258,7 @@ func (g *Gateway) handleMe(w http.ResponseWriter, r *http.Request) {
 		"principal":    p,
 		"public_url":   g.Cfg.PublicURL,
 		"capabilities": g.Capabilities(p),
+		"budgets":      g.budgets(p),
 		"version":      Version,
 	})
 }

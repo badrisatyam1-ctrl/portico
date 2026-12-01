@@ -1,0 +1,15 @@
+# A second demo provider that serves the same "echo" model, to show provider
+# routing and fallback. Ask for the bare name "echo" and Portico tries "mock"
+# first, then this one. Put "#down:mock" in a message to simulate an outage.
+id: model-mock-backup
+kind: model
+name: Mock models (backup provider)
+catalog: { provider: mock-backup }
+models: [echo]
+priority: -1
+upstream:
+  protocol: mock
+meter:
+  - dim: tokens
+    price: { currency: USD, input_per_mtok: 1.5, output_per_mtok: 3.0 }
+credential: org
