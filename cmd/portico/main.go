@@ -14,9 +14,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/caoergou/portico/internal/auth"
 	"github.com/caoergou/portico/internal/catalog"
 	"github.com/caoergou/portico/internal/config"
 	"github.com/caoergou/portico/internal/gateway"
@@ -106,6 +108,21 @@ func serve(args []string) error {
 	cat.StartSync(ctx, cfg.CatalogURL, 6*time.Hour)
 
 	g := gateway.New(cfg, plugins, ledger, cat)
+	g.Access.UseStore(cfg.State)
+	if cfg.OIDC != nil && cfg.OIDC.Issuer != "" {
+		port := cfg.Listen
+		if i := strings.LastIndex(port, ":"); i >= 0 {
+			port = port[i:]
+		}
+		mgr, err := auth.New(ctx, auth.Config{Issuer: cfg.OIDC.Issuer, ClientID: cfg.OIDC.ClientID, ClientSecret: cfg.OIDC.ClientSecret,
+			UserClaim: cfg.OIDC.UserClaim, DefaultGroups: cfg.OIDC.DefaultGroups, PublicURL: cfg.PublicURL,
+			InternalURL: "http://127.0.0.1" + port, SessionSecret: cfg.OIDC.SessionSecret})
+		if err != nil {
+			return err
+		}
+		g.Auth = mgr
+		slog.Info("OIDC sign-in enabled", "issuer", cfg.OIDC.Issuer)
+	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: g.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

@@ -19,6 +19,16 @@ model_aliases:
   "claude-*": ${PORTICO_CLAUDE_MODEL:-mock/echo}
   "gpt-*": ${PORTICO_GPT_MODEL:-mock/echo}
 
+# Portal sign-in. "mock" serves a built-in demo identity provider at /mock-idp.
+# For a real provider set issuer, client_id and client_secret (redirect URI: <public_url>/auth/callback).
+oidc:
+  issuer: ${PORTICO_OIDC_ISSUER:-mock}
+  client_id: ${PORTICO_OIDC_CLIENT_ID:-}
+  client_secret: ${PORTICO_OIDC_CLIENT_SECRET:-}
+  user_claim: preferred_username
+  default_groups: [engineering]      # people signing in for the first time (try "Dave Newhire")
+  session_secret: ${PORTICO_SESSION_SECRET:-}
+
 users:
   alice: { name: Alice Admin, email: alice@example.com, groups: [admins, engineering] }
   bob:   { name: Bob Builder, email: bob@example.com,   groups: [engineering] }

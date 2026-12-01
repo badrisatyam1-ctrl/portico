@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -16,6 +17,7 @@ type Config struct {
 	PublicURL  string                       `yaml:"public_url"`
 	PluginDirs []string                     `yaml:"plugin_dirs"`
 	Ledger     string                       `yaml:"ledger"`
+	State      string                       `yaml:"state"` // self-service keys and provisioned users (JSON); default next to the ledger
 	CatalogURL string                       `yaml:"catalog_url"` // models.dev api.json; "off" to disable
 	Users      map[string]User              `yaml:"users"`
 	Keys       []Key                        `yaml:"keys"`
@@ -54,7 +56,9 @@ type OIDC struct {
 	Issuer       string `yaml:"issuer"`
 	ClientID     string `yaml:"client_id"`
 	ClientSecret string `yaml:"client_secret"`
-	UserClaim    string `yaml:"user_claim"`
+	UserClaim     string   `yaml:"user_claim"`
+	DefaultGroups []string `yaml:"default_groups"` // groups for people signing in for the first time
+	SessionSecret string   `yaml:"session_secret"`
 }
 
 var envRe = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
@@ -101,6 +105,9 @@ func (c *Config) defaults() {
 		}
 	}
 	c.PublicURL = strings.TrimRight(c.PublicURL, "/")
+	if c.State == "" && c.Ledger != "" {
+		c.State = filepath.Join(filepath.Dir(c.Ledger), "state.json")
+	}
 }
 
 func (c *Config) validate() error {

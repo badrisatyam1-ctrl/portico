@@ -6,7 +6,8 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 
 | Area | What works | Where |
 |---|---|---|
-| Identity | Gateway keys mapped to users and groups in `portico.yaml` | `internal/access` |
+| Identity | Gateway keys from `portico.yaml`; portal sign-in with any OIDC provider (go-oidc), people provisioned on first sign-in into `default_groups`; a built-in mock identity provider at `/mock-idp` for demos | `internal/access`, `internal/auth` |
+| Self-service keys | Create and revoke your own keys in the portal; shown once, stored as SHA-256 hashes with last-used time | `internal/access/store.go` |
 | Entitlements | Capability patterns per group (`model:*`, `tool:web-search`, `mcp:<plugin>`), MCP tool groups (`read`, `write`) with default deny | `internal/access`, `internal/gateway/mcp_provider.go` |
 | Quota | Daily limits per group and dimension (`calls`, `tokens`, `output_image`, …); 429 when used up | `internal/access` |
 | Hooks | Event bus with dispatch modes (bail, serial, waterfall, emit) and disposers; entitlement, quota and metering are ordinary listeners | `internal/hooks` |
@@ -20,7 +21,7 @@ The demo is one Go binary. It shows the whole request path working end to end. I
 
 ## Not yet
 
-- OIDC sign-in for the portal (config field exists, not wired)
+- Offboarding check: re-validating people against the identity provider (refresh tokens or SCIM). Revoke keys by hand for now.
 - Real OAuth flows for per-user credentials (the demo stores a pasted token in memory)
 - A separate control plane, a database and shared quota counters. One replica only.
 - Skills catalog, sandboxes, WASM hooks, tool-description hashing, admin editing in the UI

@@ -40,6 +40,7 @@ type Service struct {
 	usage  map[string]float64 // day|user|pattern|dim -> used
 	now    func() time.Time
 	globRe sync.Map
+	store  *store
 }
 
 // New builds the service from configuration.
@@ -71,10 +72,16 @@ func (s *Service) Authenticate(key string) (*Principal, error) {
 		return nil, ErrUnauthenticated
 	}
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	for k, v := range s.keys {
 		if subtle.ConstantTimeCompare([]byte(k), []byte(key)) == 1 {
+			s.mu.RUnlock()
 			return s.principal(v.User, v.Name), nil
+		}
+	}
+	s.mu.RUnlock()
+	if sk, ok := s.lookupStored(key); ok {
+		if _, known := s.user(sk.User); known {
+			return s.principal(sk.User, sk.Name), nil
 		}
 	}
 	return nil, ErrUnauthenticated
@@ -82,16 +89,14 @@ func (s *Service) Authenticate(key string) (*Principal, error) {
 
 // PrincipalFor builds a principal for a known user (used after OIDC sign-in).
 func (s *Service) PrincipalFor(user string) (*Principal, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if _, ok := s.cfg.Users[user]; !ok {
+	if _, ok := s.user(user); !ok {
 		return nil, ErrUnauthenticated
 	}
 	return s.principal(user, "portal"), nil
 }
 
 func (s *Service) principal(user, keyName string) *Principal {
-	u := s.cfg.Users[user]
+	u, _ := s.user(user)
 	p := &Principal{User: user, Name: u.Name, Email: u.Email, Groups: u.Groups, KeyName: keyName}
 	if p.Name == "" {
 		p.Name = user

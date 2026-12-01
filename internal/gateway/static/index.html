@@ -37,7 +37,7 @@ img.gen{max-width:180px;border-radius:8px;border:1px solid var(--line)}
 <header><div class="brand"><svg viewBox="0 0 120 96"><path d="M8 30 L60 6 L112 30 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><rect x="8" y="34" width="104" height="6" fill="currentColor"/><g fill="currentColor"><rect x="16" y="44" width="10" height="38"/><rect x="36" y="44" width="10" height="38"/><rect x="55" y="44" width="10" height="38" fill="#b4532a"/><rect x="74" y="44" width="10" height="38"/><rect x="94" y="44" width="10" height="38"/></g><rect x="4" y="84" width="112" height="7" fill="currentColor"/></svg>Portico <span class="pill">demo</span></div>
 <div id="who" class="muted"></div></header>
 
-<div id="login" class="card"><h3 style="margin-top:0">Sign in with your gateway key</h3>
+<div id="login" class="card"><div id="oidcBox" hidden><h3 style="margin-top:0">Sign in</h3><p><a href="/auth/login"><button>Sign in with your company account</button></a> <span id="oidcNote" class="muted"></span></p><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"></div><h3 style="margin-top:0">Sign in with a gateway key</h3>
 <p class="muted">The demo config ships keys <code>pk-alice-demo</code> (admin), <code>pk-bob-demo</code> and <code>pk-carol-demo</code>.</p>
 <div class="row"><input id="key" placeholder="pk-…" style="flex:1"><button onclick="signin()">Sign in</button></div><p id="loginErr" class="err"></p></div>
 
@@ -49,7 +49,7 @@ img.gen{max-width:180px;border-radius:8px;border:1px solid var(--line)}
  <div class="card"><h3 style="margin-top:0">Web search</h3><div class="row"><input id="q" style="flex:1" value="enterprise AI gateway"><button onclick="search()">Search</button></div><div id="searchOut"></div></div>
  <div class="card"><h3 style="margin-top:0">Image generation</h3><div class="row"><input id="prompt" style="flex:1" value="a portico at sunrise"><button onclick="image()">Generate</button></div><div id="imgOut" class="row"></div></div>
 </section>
-<section id="t-connect" hidden><div class="card"><h3 style="margin-top:0">Connect your agent</h3><div id="snippets"></div></div><div class="card" id="vaultCard"><h3 style="margin-top:0">Accounts that act as you</h3><div id="vault"></div></div></section>
+<section id="t-connect" hidden><div class="card"><h3 style="margin-top:0">My gateway keys</h3><p class=muted>One key per laptop or script. Portico keeps only a hash, so copy a new key right away.</p><div class=row><input id="keyName" placeholder="e.g. work-laptop"><button onclick="newKey()">Create key</button></div><pre id="newKeyOut" hidden></pre><div class=tw id="keys"></div></div><div class="card"><h3 style="margin-top:0">Connect your agent</h3><div id="snippets"></div></div><div class="card" id="vaultCard"><h3 style="margin-top:0">Accounts that act as you</h3><div id="vault"></div></div></section>
 <section id="t-usage" hidden><div class="card"><h3 style="margin-top:0">Totals</h3><div class="tw" id="myTotals"></div></div><div class="card"><h3 style="margin-top:0">Recent calls</h3><div class="tw" id="myRecent"></div></div></section>
 <section id="t-admin" hidden><div class="card"><h3 style="margin-top:0">Spend by user</h3><div class="tw" id="admUsers"></div></div><div class="card"><h3 style="margin-top:0">Plugins</h3><div class="tw" id="admPlugins"></div></div><div class="card"><h3 style="margin-top:0">Hooks</h3><div class="tw" id="admHooks"></div></div></section>
 </div>
@@ -62,10 +62,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 async function api(path,opt={}){opt.headers=Object.assign({'Authorization':'Bearer '+KEY,'Content-Type':'application/json'},opt.headers||{});
  const r=await fetch(path,opt); const ct=r.headers.get('content-type')||''; const body=ct.includes('json')?await r.json():await r.text();
  if(!r.ok) throw new Error((body.error&&body.error.message)||body||r.status); return body;}
-async function signin(){KEY=$('key').value.trim()||KEY; try{ME=await api('/portal/api/me'); try{localStorage.setItem('portico-key',KEY)}catch{} show()}catch(e){$('loginErr').textContent=e.message}}
+async function signout(){KEY='';try{localStorage.removeItem('portico-key')}catch{}; await fetch('/auth/logout',{method:'POST'}).catch(()=>{}); location.reload()}
+async function loadKeys(){try{const r=await api('/portal/api/keys'); $('keys').innerHTML=table(r.keys,[['Name',k=>esc(k.name)],['Key',k=>`<code>${esc(k.prefix)}</code>`],['Created',k=>new Date(k.created).toLocaleString()],['Last used',k=>k.last_used?new Date(k.last_used).toLocaleString():'—'],['',k=>`<button class=ghost onclick="revokeKey('${esc(k.id)}')">Revoke</button>`]])}catch(e){$('keys').innerHTML=`<p class=muted>${esc(e.message)}</p>`}}
+async function newKey(){const r=await api('/portal/api/keys',{method:'POST',body:JSON.stringify({name:$('keyName').value})}); const o=$('newKeyOut'); o.hidden=false; o.textContent=r.key+'\n\n'+r.note; KEY=r.key; try{localStorage.setItem('portico-key',KEY)}catch{}; renderConnect(); loadKeys()}
+async function revokeKey(id){await api('/portal/api/keys/'+id,{method:'DELETE'}); loadKeys()}
+async function signin(){KEY=$('key').value.trim()||KEY; try{ME=await api('/portal/api/me'); if(KEY){try{localStorage.setItem('portico-key',KEY)}catch{}} show()}catch(e){if($('key').value)$('loginErr').textContent=e.message}}
 function money(c){return Object.entries(c||{}).map(([k,v])=>`${v.toFixed(4)} ${k}`).join(' + ')||'—'}
 function show(){ $('login').hidden=true; $('app').hidden=false;
- const p=ME.principal; $('who').innerHTML=`${esc(p.name)} · ${esc(p.groups.join(', '))} ${p.admin?'<span class=pill>admin</span>':''} <button class=ghost onclick="KEY='';try{localStorage.removeItem('portico-key')}catch{};location.reload()">Sign out</button>`;
+ const p=ME.principal; $('who').innerHTML=`${esc(p.name)} · ${esc(p.groups.join(', '))} ${p.admin?'<span class=pill>admin</span>':''} <button class=ghost onclick="signout()">Sign out</button>`;
  $('adminTab').hidden=!p.admin; renderCaps(); renderConnect();
  const ms=ME.capabilities.filter(c=>c.kind==='model'&&c.entitled&&c.available); $('chatModel').innerHTML=ms.map(c=>`<option>${esc(c.name)}</option>`).join('');
  if(location.hash.startsWith('#connect-')) tab('connect'); }
@@ -75,16 +79,19 @@ function renderCaps(){ $('caps').innerHTML=ME.capabilities.map(c=>{
   if(c.connected===false) tags.push(`<span class="tag no">connect your account</span>`); if(c.connected) tags.push('<span class=tag>connected</span>');
   const lim=(c.limits||[]).map(l=>`<div class=muted style="font-size:12px;margin-top:6px">${esc(l.dim)}: ${l.used} / ${l.per_day} today</div><div class=bar><i style="width:${Math.min(100,100*l.used/l.per_day)}%"></i></div>`).join('');
   return `<div class="cap ${c.entitled&&c.available?'':'off'}"><div class=k>${esc(c.kind)}</div><h4>${esc(c.name)}</h4><div class=muted style="font-size:12px">${esc(c.description||c.plugin)}</div>${tags.join('')}${lim}</div>`}).join(''); }
-function renderConnect(){ const u=ME.public_url;
+function renderConnect(){ const u=ME.public_url; if(!KEY){$('snippets').innerHTML='<p class=muted>Create a gateway key above to get ready-to-paste settings.</p>'; renderVault(); return}
  $('snippets').innerHTML=`<p class=muted>Use your key in place of any vendor key. Model IDs look like <code>provider/model</code>.</p>
  <h4>OpenAI-compatible clients and scripts</h4><pre>export OPENAI_BASE_URL=${esc(u)}/v1
 export OPENAI_API_KEY=${esc(KEY)}</pre>
+ <h4>Claude Code as a model gateway</h4><pre>export ANTHROPIC_BASE_URL=${esc(u)}
+export ANTHROPIC_API_KEY=${esc(KEY)}</pre>
  <h4>Claude Code: add Portico's MCP endpoint</h4><pre>claude mcp add --transport http portico ${esc(u)}/mcp \\
   --header "Authorization: Bearer ${esc(KEY)}"</pre>
  <h4>Codex (~/.codex/config.toml)</h4><pre>[mcp_servers.portico]
 url = "${esc(u)}/mcp"
 http_headers = { Authorization = "Bearer ${esc(KEY)}" }</pre>
- <h4>Cursor (.cursor/mcp.json)</h4><pre>{ "mcpServers": { "portico": { "url": "${esc(u)}/mcp", "headers": { "Authorization": "Bearer ${esc(KEY)}" } } } }</pre>`;
+ <h4>Cursor (.cursor/mcp.json)</h4><pre>{ "mcpServers": { "portico": { "url": "${esc(u)}/mcp", "headers": { "Authorization": "Bearer ${esc(KEY)}" } } } }</pre>`; renderVault()}
+function renderVault(){
  const per=ME.capabilities.filter(c=>c.credential==='per_user_oauth');
  $('vault').innerHTML=per.length?per.map(c=>`<div class=row id="connect-${esc(c.plugin)}" style="margin:8px 0"><b style="min-width:160px">${esc(c.name)}</b>${c.connected?'<span class=tag>connected</span>':'<span class="tag no">not connected</span>'}
   <input placeholder="paste your token (demo: any text)" id="tok-${esc(c.plugin)}" style="flex:1"><button onclick="setTok('${esc(c.plugin)}')">Save</button>${c.connected?`<button class=ghost onclick="delTok('${esc(c.plugin)}')">Disconnect</button>`:''}</div>`).join('')
@@ -103,8 +110,9 @@ async function loadAdmin(){const u=await api('/admin/api/usage'), p=await api('/
  $('admPlugins').innerHTML=`<p class=muted>Catalog: ${esc(JSON.stringify(p.catalog))}</p>`+table(p.plugins,[['Plugin',r=>esc(r.id)],['Kind',r=>esc(r.kind)],['Adapter',r=>esc(r.adapter||r.upstream?.protocol||'')],['Status',r=>r.missing_secrets?`<span class=err>set ${esc(r.missing_secrets.join(', '))}</span>`:'ready'],['File',r=>`<span class=muted>${esc(r.file)}</span>`]]);
  $('admHooks').innerHTML=table(h.sort((a,b)=>a.event.localeCompare(b.event)),[['Event',r=>esc(r.event)],['Mode',r=>esc(r.mode)],['Listeners',r=>esc((r.listeners||[]).join(', '))||'<span class=muted>none</span>']]);}
 function tab(t){document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); document.querySelectorAll('section[id^=t-]').forEach(s=>s.hidden=s.id!=='t-'+t);
- if(t==='usage')loadUsage().catch(e=>$('myRecent').innerHTML=esc(e.message)); if(t==='admin')loadAdmin().catch(e=>$('admUsers').innerHTML=esc(e.message)); if(t==='catalog'&&KEY)api('/portal/api/me').then(m=>{ME=m;renderCaps()})}
+ if(t==='connect')loadKeys(); if(t==='usage')loadUsage().catch(e=>$('myRecent').innerHTML=esc(e.message)); if(t==='admin')loadAdmin().catch(e=>$('admUsers').innerHTML=esc(e.message)); if(t==='catalog'&&KEY)api('/portal/api/me').then(m=>{ME=m;renderCaps()})}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('key').addEventListener('keydown',e=>{if(e.key==='Enter')signin()});
-if(KEY){signin()}
+fetch('/auth/info').then(r=>r.json()).then(i=>{if(i.oidc){$('oidcBox').hidden=false; if(i.mock)$('oidcNote').textContent='(demo identity provider: pick a person)'}}).catch(()=>{});
+signin()
 </script></body></html>

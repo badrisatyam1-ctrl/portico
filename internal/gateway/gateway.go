@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/caoergou/portico/internal/access"
+	"github.com/caoergou/portico/internal/auth"
 	"github.com/caoergou/portico/internal/catalog"
 	"github.com/caoergou/portico/internal/category"
 	"github.com/caoergou/portico/internal/config"
@@ -38,6 +39,7 @@ type Gateway struct {
 	Catalog *catalog.Catalog
 	Router  *category.Router
 	Bus     *hooks.Bus
+	Auth    *auth.Manager // nil when OIDC sign-in is off
 
 	mu        sync.RWMutex
 	plugins   []*manifest.Manifest
@@ -186,7 +188,15 @@ func (g *Gateway) auth(next http.HandlerFunc) http.HandlerFunc { return g.authWi
 
 func (g *Gateway) authWith(fail func(http.ResponseWriter, error), next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p, err := g.Access.Authenticate(access.BearerKey(r))
+		var p *access.Principal
+		var err error
+		if key := access.BearerKey(r); key != "" || g.Auth == nil {
+			p, err = g.Access.Authenticate(key)
+		} else if user := g.Auth.SessionUser(r); user != "" {
+			p, err = g.Access.PrincipalFor(user)
+		} else {
+			err = access.ErrUnauthenticated
+		}
 		if err != nil {
 			fail(w, err)
 			return
@@ -273,6 +283,18 @@ func (g *Gateway) Handler() http.Handler {
 		mux.HandleFunc(m+" /mcp", g.auth(g.mcpServer.ServeHTTP))
 	}
 
+	mux.HandleFunc("GET /auth/info", g.handleAuthInfo)
+	mux.HandleFunc("GET /auth/login", g.handleLogin)
+	mux.HandleFunc("GET /auth/callback", g.handleCallback)
+	mux.HandleFunc("POST /auth/logout", g.handleLogout)
+	if g.Auth != nil && g.Auth.IsMock() {
+		idp := http.StripPrefix("/mock-idp", g.Auth.Mock.Handler())
+		mux.Handle("GET /mock-idp/", idp)
+		mux.Handle("POST /mock-idp/", idp)
+	}
+	mux.HandleFunc("GET /portal/api/keys", g.auth(g.handleListKeys))
+	mux.HandleFunc("POST /portal/api/keys", g.auth(g.handleCreateKey))
+	mux.HandleFunc("DELETE /portal/api/keys/{id}", g.auth(g.handleRevokeKey))
 	mux.HandleFunc("GET /portal/api/me", g.auth(g.handleMe))
 	mux.HandleFunc("GET /portal/api/usage", g.auth(g.handleMyUsage))
 	mux.HandleFunc("PUT /portal/api/vault/{plugin}", g.auth(g.handleSetVault))
