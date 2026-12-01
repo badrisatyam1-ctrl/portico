@@ -1,0 +1,278 @@
+package gateway
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/caoergou/portico/internal/catalog"
+	"github.com/caoergou/portico/internal/config"
+	"github.com/caoergou/portico/internal/manifest"
+	"github.com/caoergou/portico/internal/mcp"
+	"github.com/caoergou/portico/internal/meter"
+)
+
+func write(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type env struct {
+	t   *testing.T
+	srv *httptest.Server
+	g   *Gateway
+}
+
+func setup(t *testing.T) *env {
+	t.Helper()
+	upstream := httptest.NewServer((&mcp.MockUpstream{}).Handler("X-Demo-User-Token"))
+	t.Cleanup(upstream.Close)
+
+	dir := t.TempDir()
+	write(t, dir, "model.yaml", `id: model-mock
+kind: model
+name: Mock
+catalog: { provider: mock }
+models: [echo]
+upstream: { protocol: mock }
+meter:
+  - dim: tokens
+    price: { currency: USD, input_per_mtok: 1, output_per_mtok: 2 }
+`)
+	write(t, dir, "search.yaml", "id: search-mock\nkind: tool\ncategory: web-search@1\nadapter: mock-search\n")
+	write(t, dir, "search-real.yaml", "id: search-tavily\nkind: tool\ncategory: web-search@1\nadapter: tavily\npriority: -1\nsupply:\n  api_key: { secret: true }\n")
+	write(t, dir, "image.yaml", `id: image-mock
+kind: tool
+category: image-generation@1
+adapter: mock-image
+meter:
+  - dim: output_image
+    price: { currency: CNY, tiers: [ { max_pixels: 2.61e6, per_unit: 0.13 }, { max_pixels: 4.63e6, per_unit: 0.23 } ] }
+`)
+	write(t, dir, "mcp.yaml", `id: mcp-demo-docs
+kind: mcp
+name: Demo docs
+upstream: { url: "`+upstream.URL+`/mcp" }
+credential: per_user_oauth
+oauth: { provider: demo, inject: { header: X-Demo-User-Token } }
+tools:
+  read: [whoami, search-doc]
+  write: [create-doc]
+meter:
+  - dim: call
+    quantity: 1
+    price: { currency: CNY, per_unit: 0 }
+`)
+	plugins, err := manifest.LoadDirs([]string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{
+		PublicURL: "http://portico.test",
+		Users: map[string]config.User{
+			"alice": {Groups: []string{"admins"}}, "bob": {Groups: []string{"eng"}}, "carol": {Groups: []string{"design"}},
+		},
+		Keys: []config.Key{{Key: "ka", User: "alice"}, {Key: "kb", User: "bob"}, {Key: "kc", User: "carol"}},
+		Groups: map[string]config.Group{
+			"admins": {Admin: true, Allow: []string{"*"}, Tools: map[string][]string{"mcp-demo-docs": {"read", "write"}}},
+			"eng":    {Allow: []string{"model:*", "tool:web-search", "mcp:*"}, Tools: map[string][]string{"mcp-demo-docs": {"read"}}},
+			"design": {Allow: []string{"tool:image-generation", "tool:web-search"}, Quota: map[string]map[string]float64{"tool:web-search": {"calls": 2}}},
+		},
+		Vault: map[string]map[string]string{"mcp-demo-docs": {"alice": "alice-token"}},
+	}
+	ledger, _ := meter.Open("")
+	g := New(cfg, plugins, ledger, catalog.New())
+	srv := httptest.NewServer(g.Handler())
+	t.Cleanup(srv.Close)
+	return &env{t, srv, g}
+}
+
+func (e *env) do(method, path, key string, body any) (int, map[string]any, string) {
+	e.t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, e.srv.URL+path, r)
+	req.Header.Set("Content-Type", "application/json")
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var out map[string]any
+	_ = json.Unmarshal(raw, &out)
+	e.g.Bus.Wait()
+	return resp.StatusCode, out, string(raw)
+}
+
+func (e *env) mcpCall(key, method string, params any) map[string]any {
+	e.t.Helper()
+	_, out, raw := e.do("POST", "/mcp", key, map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	if out["error"] != nil {
+		e.t.Fatalf("%s: %s", method, raw)
+	}
+	res, _ := out["result"].(map[string]any)
+	return res
+}
+
+func toolNames(res map[string]any) []string {
+	var names []string
+	for _, t := range res["tools"].([]any) {
+		names = append(names, t.(map[string]any)["name"].(string))
+	}
+	return names
+}
+
+func TestAuthAndModels(t *testing.T) {
+	e := setup(t)
+	if code, _, _ := e.do("GET", "/v1/models", "", nil); code != 401 {
+		t.Fatalf("no key: %d", code)
+	}
+	code, out, raw := e.do("GET", "/v1/models", "kb", nil)
+	if code != 200 || !strings.Contains(raw, "mock/echo") {
+		t.Fatalf("%d %s", code, raw)
+	}
+	_ = out
+	// carol has no model entitlement
+	_, _, raw = e.do("GET", "/v1/models", "kc", nil)
+	if strings.Contains(raw, "mock/echo") {
+		t.Fatalf("carol should not see models: %s", raw)
+	}
+}
+
+func TestChatMetersTokens(t *testing.T) {
+	e := setup(t)
+	code, out, raw := e.do("POST", "/v1/chat/completions", "kb", map[string]any{"model": "mock/echo", "messages": []any{map[string]any{"role": "user", "content": "hi there"}}})
+	if code != 200 || !strings.Contains(raw, "You said: hi there") {
+		t.Fatalf("%d %s", code, raw)
+	}
+	_ = out
+	rows := e.g.Ledger.Recent("bob", 1)
+	if len(rows) != 1 || rows[0].Capability != "model:mock/echo" || rows[0].Dims[0].Quantity == 0 || rows[0].Dims[0].Cost == 0 {
+		t.Fatalf("ledger: %+v", rows)
+	}
+	if code, _, _ := e.do("POST", "/v1/chat/completions", "kc", map[string]any{"model": "mock/echo"}); code != 403 {
+		t.Fatalf("carol chat: %d", code)
+	}
+}
+
+func TestChatStreamCapturesUsage(t *testing.T) {
+	e := setup(t)
+	_, _, raw := e.do("POST", "/v1/chat/completions", "kb", map[string]any{"model": "mock/echo", "stream": true, "messages": []any{map[string]any{"role": "user", "content": "stream me"}}})
+	if !strings.Contains(raw, "data: [DONE]") {
+		t.Fatalf("not a stream: %s", raw)
+	}
+	rows := e.g.Ledger.Recent("bob", 1)
+	if len(rows) != 1 || rows[0].Dims[1].Quantity == 0 {
+		t.Fatalf("stream usage not metered: %+v", rows)
+	}
+}
+
+func TestSearchFallbackAndQuota(t *testing.T) {
+	e := setup(t)
+	// search-tavily has priority -1 but no key, so it is skipped; mock serves.
+	code, out, raw := e.do("POST", "/v1/search", "kc", map[string]any{"query": "portico"})
+	if code != 200 || out["vendor"] != "search-mock" {
+		t.Fatalf("%d %s", code, raw)
+	}
+	e.do("POST", "/v1/search", "kc", map[string]any{"query": "again"})
+	code, _, raw = e.do("POST", "/v1/search", "kc", map[string]any{"query": "third"})
+	if code != 429 || !strings.Contains(raw, "quota") {
+		t.Fatalf("expected quota 429, got %d %s", code, raw)
+	}
+}
+
+func TestImageEntitlementAndTieredPrice(t *testing.T) {
+	e := setup(t)
+	if code, _, _ := e.do("POST", "/v1/images/generations", "kb", map[string]any{"prompt": "x"}); code != 403 {
+		t.Fatalf("bob image: %d", code)
+	}
+	code, out, raw := e.do("POST", "/v1/images/generations", "kc", map[string]any{"prompt": "a portico", "size": "1K"})
+	if code != 200 || len(out["data"].([]any)) != 1 {
+		t.Fatalf("%d %s", code, raw)
+	}
+	row := e.g.Ledger.Recent("carol", 1)[0]
+	if row.Dims[0].UnitPrice != 0.13 {
+		t.Fatalf("tier price: %+v", row.Dims)
+	}
+}
+
+func TestMCPAggregationAndPerUserInjection(t *testing.T) {
+	e := setup(t)
+	init := e.mcpCall("ka", "initialize", map[string]any{"protocolVersion": "2025-11-25"})
+	if init["serverInfo"] == nil {
+		t.Fatalf("initialize: %v", init)
+	}
+	alice := toolNames(e.mcpCall("ka", "tools/list", nil))
+	joined := strings.Join(alice, ",")
+	for _, want := range []string{"web_search", "generate_image", "mcp-demo-docs__whoami", "mcp-demo-docs__create-doc"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("alice missing %s: %v", want, alice)
+		}
+	}
+	if strings.Contains(joined, "delete-doc") {
+		t.Fatalf("delete-doc is in no group and must be hidden: %v", alice)
+	}
+	res := e.mcpCall("ka", "tools/call", map[string]any{"name": "mcp-demo-docs__whoami", "arguments": map[string]any{}})
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), "alice-token") {
+		t.Fatalf("token not injected: %s", b)
+	}
+
+	// bob is not connected yet: he sees a connect tool instead.
+	bob := strings.Join(toolNames(e.mcpCall("kb", "tools/list", nil)), ",")
+	if !strings.Contains(bob, "mcp-demo-docs__connect") || strings.Contains(bob, "generate_image") {
+		t.Fatalf("bob before connect: %s", bob)
+	}
+	if code, _, raw := e.do("PUT", "/portal/api/vault/mcp-demo-docs", "kb", map[string]string{"token": "bob-token"}); code != 200 {
+		t.Fatalf("connect: %d %s", code, raw)
+	}
+	bob = strings.Join(toolNames(e.mcpCall("kb", "tools/list", nil)), ",")
+	if !strings.Contains(bob, "mcp-demo-docs__whoami") || strings.Contains(bob, "create-doc") {
+		t.Fatalf("bob read-only: %s", bob)
+	}
+	res = e.mcpCall("kb", "tools/call", map[string]any{"name": "mcp-demo-docs__whoami", "arguments": map[string]any{}})
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), "bob-token") {
+		t.Fatalf("bob token not injected: %s", b)
+	}
+	res = e.mcpCall("kb", "tools/call", map[string]any{"name": "mcp-demo-docs__create-doc", "arguments": map[string]any{"title": "x"}})
+	if res["isError"] != true {
+		t.Fatalf("bob must not write: %v", res)
+	}
+	res = e.mcpCall("kc", "tools/call", map[string]any{"name": "web_search", "arguments": map[string]any{"query": "via mcp"}})
+	if res["isError"] == true {
+		t.Fatalf("carol search via MCP: %v", res)
+	}
+}
+
+func TestAdminAPIs(t *testing.T) {
+	e := setup(t)
+	if code, _, _ := e.do("GET", "/admin/api/usage", "kb", nil); code != 403 {
+		t.Fatalf("bob admin: %d", code)
+	}
+	code, _, raw := e.do("GET", "/admin/api/hooks", "ka", nil)
+	if code != 200 || !strings.Contains(raw, "builtin/ledger") || !strings.Contains(raw, "bail") {
+		t.Fatalf("%d %s", code, raw)
+	}
+	code, _, raw = e.do("GET", "/admin/api/plugins", "ka", nil)
+	if code != 200 || !strings.Contains(raw, "PORTICO_SECRET_SEARCH_TAVILY_API_KEY") {
+		t.Fatalf("%d %s", code, raw)
+	}
+	code, _, raw = e.do("GET", "/portal/api/me", "kc", nil)
+	if code != 200 || !strings.Contains(raw, "tool:image-generation") {
+		t.Fatalf("%d %s", code, raw)
+	}
+}

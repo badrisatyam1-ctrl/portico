@@ -1,0 +1,89 @@
+image:
+  repository: ghcr.io/caoergou/portico
+  tag: dev
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The demo keeps the ledger in a local file, so run one replica. The design
+# moves state to the control plane so the data plane can scale out.
+replicaCount: 1
+
+publicURL: http://portico.local
+
+# Gateway configuration (portico.yaml). ${VAR} values come from env/secrets.
+config: |
+  listen: ":8080"
+  public_url: ${PORTICO_PUBLIC_URL}
+  plugin_dirs:
+    - /etc/portico/plugins
+    - /etc/portico/demo-plugins
+    - /etc/portico/extra-plugins
+  ledger: /var/lib/portico/ledger.jsonl
+  catalog_url: ${PORTICO_CATALOG_URL:-https://models.dev/api.json}
+  users:
+    alice: { name: Alice Admin, groups: [admins, engineering] }
+    bob:   { name: Bob Builder, groups: [engineering] }
+  keys:
+    - { key: "${PORTICO_KEY_ALICE:-pk-alice-demo}", user: alice, name: alice }
+    - { key: "${PORTICO_KEY_BOB:-pk-bob-demo}",     user: bob,   name: bob }
+  groups:
+    admins:
+      admin: true
+      allow: ["*"]
+      tools: { mcp-demo-docs: [read, write], mcp-feishu-docs: [read, write] }
+    engineering:
+      allow: ["model:*", "tool:web-search", "mcp:*"]
+      tools: { mcp-demo-docs: [read], mcp-feishu-docs: [read] }
+      quota:
+        "tool:web-search": { calls: 50 }
+
+# Extra plugin manifests, mounted at /etc/portico/extra-plugins.
+extraPlugins: {}
+#  search-exa.yaml: |
+#    id: search-exa
+#    ...
+
+# Plugin secrets and gateway keys as env vars (PORTICO_SECRET_<ID>_<FIELD>, PORTICO_KEY_*).
+# Prefer existingSecret in real clusters.
+secretEnv: {}
+#  PORTICO_SECRET_SEARCH_TAVILY_API_KEY: tvly-...
+existingSecret: ""
+
+extraEnv: {}
+
+mockMcp:
+  enabled: true
+  tokenHeader: X-Demo-User-Token
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: portico.local
+  tls: []
+
+persistence:
+  enabled: false
+  size: 1Gi
+  storageClass: ""
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 256Mi }
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

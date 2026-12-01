@@ -1,0 +1,13 @@
+# Demo-only image vendor: returns an SVG placeholder.
+id: image-mock
+kind: tool
+category: image-generation@1
+adapter: mock-image
+name: Mock images
+priority: 100
+meter:
+  - dim: output_image
+    price:
+      currency: CNY
+      tiers: [ { max_pixels: 2.61e6, per_unit: 0.13 }, { max_pixels: 4.63e6, per_unit: 0.23 } ]
+credential: org

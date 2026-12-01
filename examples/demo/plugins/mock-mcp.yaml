@@ -1,0 +1,19 @@
+# Demo MCP server (run with `portico mock-mcp`). It acts as each employee:
+# Portico injects the caller's own token, and the server echoes which one arrived.
+id: mcp-demo-docs
+kind: mcp
+name: Demo docs
+upstream:
+  url: ${PORTICO_MOCK_MCP_URL}
+credential: per_user_oauth
+oauth:
+  provider: demo
+  inject: { header: X-Demo-User-Token }
+tools:
+  read:  [whoami, search-doc]
+  write: [create-doc]
+  # delete-doc is in no group, so Portico never exposes it.
+meter:
+  - dim: call
+    quantity: 1
+    price: { currency: CNY, per_unit: 0 }

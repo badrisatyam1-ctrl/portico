@@ -6,7 +6,16 @@ Portico 是开源的企业 AI 网关。模型、网页搜索、生图、MCP 服�
 
 [网站](https://caoergou.github.io/portico/zh/) · [English](README.md) · [架构](docs/architecture.md) · [插件模型](docs/plugin-model.md) · [插件清单](docs/plugin-manifest.md)
 
-> **现状：愿景阶段。** 仓库里是设计，还没有可运行的代码。欢迎读一读、提 issue，告诉我们你的公司需要什么。
+> **现状：早期 demo。** 已有可运行的 Go 网关（模拟与真实厂商）、Docker、Compose 和 Helm chart。还不能上生产：状态只在单个进程和本地文件里。
+
+## 试用 demo
+
+```bash
+docker compose up --build
+# 打开 http://localhost:8080，用 pk-alice-demo（管理员）、pk-bob-demo 或 pk-carol-demo 登录
+```
+
+不需要任何厂商密钥就能跑：模拟模型、模拟搜索、模拟生图，以及一个会回显「网关注入了谁的令牌」的模拟 MCP 服务。在 `.env` 里填上密钥即可接入真实厂商（见 `.env.example`）。Kubernetes 用 `helm install portico deploy/helm/portico`。demo 做了什么、没做什么见 [docs/demo.md](docs/demo.md)（英文）。
 
 ## 为什么要做
 

@@ -3,6 +3,8 @@
 id: search-tavily
 kind: tool
 category: web-search@1
+adapter: tavily
+priority: 10
 name: Tavily web search
 upstream:
   url: https://api.tavily.com/search          # POST, Bearer tvly-…

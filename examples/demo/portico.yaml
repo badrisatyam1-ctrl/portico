@@ -1,0 +1,54 @@
+# Portico demo configuration.
+# Every value can come from the environment: ${VAR} or ${VAR:-default}.
+
+listen: ":8080"
+public_url: ${PORTICO_PUBLIC_URL:-http://localhost:8080}
+
+# Plugins: the community catalog plus demo-only mock plugins.
+# Real vendors (Tavily, Seedream, DeepSeek, Feishu) stay "not configured"
+# until you set the PORTICO_SECRET_* variable the admin page names.
+plugin_dirs:
+  - ${PORTICO_PLUGINS:-plugins}
+  - ${PORTICO_DEMO_PLUGINS:-examples/demo/plugins}
+
+ledger: ${PORTICO_LEDGER:-data/ledger.jsonl}
+catalog_url: ${PORTICO_CATALOG_URL:-https://models.dev/api.json}   # "off" for air-gapped demos
+
+users:
+  alice: { name: Alice Admin, email: alice@example.com, groups: [admins, engineering] }
+  bob:   { name: Bob Builder, email: bob@example.com,   groups: [engineering] }
+  carol: { name: Carol Design, email: carol@example.com, groups: [design] }
+
+keys:
+  - { key: "${PORTICO_KEY_ALICE:-pk-alice-demo}", user: alice, name: alice-laptop }
+  - { key: "${PORTICO_KEY_BOB:-pk-bob-demo}",     user: bob,   name: bob-laptop }
+  - { key: "${PORTICO_KEY_CAROL:-pk-carol-demo}", user: carol, name: carol-laptop }
+
+groups:
+  admins:
+    admin: true
+    allow: ["*"]
+    tools:
+      mcp-demo-docs: [read, write]
+      mcp-feishu-docs: [read, write]
+
+  engineering:
+    allow: ["model:*", "tool:web-search", "mcp:*"]
+    tools:
+      mcp-demo-docs: [read]
+      mcp-feishu-docs: [read]
+    quota:
+      "tool:web-search": { calls: 20 }
+      "model:*":         { tokens: 200000 }
+
+  design:
+    allow: ["model:mock/*", "tool:image-generation", "tool:web-search"]
+    quota:
+      "tool:image-generation": { output_image: 5 }
+      "tool:web-search":       { calls: 5 }
+
+# Demo vault: per-user tokens for plugins with credential: per_user_oauth.
+# Users can also connect from the portal (stored in memory only).
+vault:
+  mcp-demo-docs:
+    alice: alice-token-123

@@ -1,0 +1,40 @@
+# Portico demo: the gateway plus a mock MCP server that acts as each employee.
+#   docker compose up --build
+#   open http://localhost:8080 and sign in with pk-alice-demo
+# Real vendors: copy .env.example to .env and fill in the keys you have.
+services:
+  portico:
+    build:
+      context: .
+      args:
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    image: ghcr.io/caoergou/portico:dev
+    ports:
+      - "${PORTICO_PORT:-8080}:8080"
+    environment:
+      PORTICO_PUBLIC_URL: ${PORTICO_PUBLIC_URL:-http://localhost:8080}
+      PORTICO_MOCK_MCP_URL: http://mock-mcp:9100/mcp
+      PORTICO_CATALOG_URL: ${PORTICO_CATALOG_URL:-https://models.dev/api.json}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - portico-data:/var/lib/portico
+    depends_on:
+      mock-mcp:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mock-mcp:
+    image: ghcr.io/caoergou/portico:dev
+    pull_policy: never
+    command: ["mock-mcp", "-listen", ":9100"]
+    healthcheck:
+      test: ["CMD", "portico", "healthcheck", "-url", "http://127.0.0.1:9100/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  portico-data:

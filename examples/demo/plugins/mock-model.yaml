@@ -1,0 +1,12 @@
+# Demo-only model provider: answers locally, no key, no network.
+id: model-mock
+kind: model
+name: Mock models
+catalog: { provider: mock }
+models: [echo, echo-large]
+upstream:
+  protocol: mock
+meter:
+  - dim: tokens
+    price: { currency: USD, input_per_mtok: 1.0, output_per_mtok: 2.0 }
+credential: org

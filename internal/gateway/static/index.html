@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portico</title>
+<style>
+:root{--bg:#f6f1e7;--paper:#fffdf8;--ink:#2a241d;--mute:#6f6558;--line:#e2d8c6;--acc:#b4532a;--acc-soft:#f3dccd;--teal:#2f6f6a;--teal-soft:#dcebe8;--bad:#a33}
+@media (prefers-color-scheme:dark){:root{--bg:#171410;--paper:#211c17;--ink:#efe6d8;--mute:#a89c8b;--line:#3a3229;--acc:#e07a4b;--acc-soft:#3d2619;--teal:#6fb5ad;--teal-soft:#1b302d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font:700 22px Georgia,serif;display:flex;gap:10px;align-items:center}
+.brand svg{width:30px}
+.pill{font-size:12px;padding:2px 10px;border-radius:99px;background:var(--acc-soft);color:var(--acc)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+input,button,select{font:inherit}
+input{padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);min-width:0}
+button{padding:9px 16px;border-radius:9px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+nav.tabs{display:flex;gap:6px;margin-top:18px;flex-wrap:wrap}
+nav.tabs button{background:transparent;color:var(--mute);border:1px solid var(--line)}
+nav.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cap{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--paper)}
+.cap h4{margin:0 0 4px;font-size:15px;word-break:break-all}
+.cap .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--teal);font-weight:700}
+.cap.off{opacity:.55}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;margin:4px 4px 0 0;background:var(--teal-soft);color:var(--teal)}
+.tag.no{background:var(--acc-soft);color:var(--acc)}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--teal)}
+pre{background:#2a241d;color:#f6eddf;padding:14px;border-radius:10px;overflow-x:auto;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.muted{color:var(--mute)}.err{color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tw{overflow-x:auto}
+img.gen{max-width:180px;border-radius:8px;border:1px solid var(--line)}
+</style></head><body><div class="wrap">
+<header><div class="brand"><svg viewBox="0 0 120 96"><path d="M8 30 L60 6 L112 30 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><rect x="8" y="34" width="104" height="6" fill="currentColor"/><g fill="currentColor"><rect x="16" y="44" width="10" height="38"/><rect x="36" y="44" width="10" height="38"/><rect x="55" y="44" width="10" height="38" fill="#b4532a"/><rect x="74" y="44" width="10" height="38"/><rect x="94" y="44" width="10" height="38"/></g><rect x="4" y="84" width="112" height="7" fill="currentColor"/></svg>Portico <span class="pill">demo</span></div>
+<div id="who" class="muted"></div></header>
+
+<div id="login" class="card"><h3 style="margin-top:0">Sign in with your gateway key</h3>
+<p class="muted">The demo config ships keys <code>pk-alice-demo</code> (admin), <code>pk-bob-demo</code> and <code>pk-carol-demo</code>.</p>
+<div class="row"><input id="key" placeholder="pk-…" style="flex:1"><button onclick="signin()">Sign in</button></div><p id="loginErr" class="err"></p></div>
+
+<div id="app" hidden>
+<nav class="tabs"><button data-t="catalog" class="on">Catalog</button><button data-t="try">Try it</button><button data-t="connect">Connect your agent</button><button data-t="usage">My usage</button><button data-t="admin" id="adminTab" hidden>Admin</button></nav>
+<section id="t-catalog"><div class="card"><h3 style="margin-top:0">What you can use</h3><div id="caps" class="grid"></div></div></section>
+<section id="t-try" hidden>
+ <div class="card"><h3 style="margin-top:0">Chat</h3><div class="row"><select id="chatModel"></select><input id="chatMsg" style="flex:1" value="Hello Portico"><button onclick="chat()">Send</button></div><pre id="chatOut" hidden></pre></div>
+ <div class="card"><h3 style="margin-top:0">Web search</h3><div class="row"><input id="q" style="flex:1" value="enterprise AI gateway"><button onclick="search()">Search</button></div><div id="searchOut"></div></div>
+ <div class="card"><h3 style="margin-top:0">Image generation</h3><div class="row"><input id="prompt" style="flex:1" value="a portico at sunrise"><button onclick="image()">Generate</button></div><div id="imgOut" class="row"></div></div>
+</section>
+<section id="t-connect" hidden><div class="card"><h3 style="margin-top:0">Connect your agent</h3><div id="snippets"></div></div><div class="card" id="vaultCard"><h3 style="margin-top:0">Accounts that act as you</h3><div id="vault"></div></div></section>
+<section id="t-usage" hidden><div class="card"><h3 style="margin-top:0">Totals</h3><div class="tw" id="myTotals"></div></div><div class="card"><h3 style="margin-top:0">Recent calls</h3><div class="tw" id="myRecent"></div></div></section>
+<section id="t-admin" hidden><div class="card"><h3 style="margin-top:0">Spend by user</h3><div class="tw" id="admUsers"></div></div><div class="card"><h3 style="margin-top:0">Plugins</h3><div class="tw" id="admPlugins"></div></div><div class="card"><h3 style="margin-top:0">Hooks</h3><div class="tw" id="admHooks"></div></div></section>
+</div>
+<p class="muted" style="margin-top:28px;font-size:13px">Portico demo · <a href="https://github.com/caoergou/portico">GitHub</a></p>
+</div>
+<script>
+let KEY = (()=>{try{return localStorage.getItem('portico-key')||''}catch{return ''}})(), ME=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,opt={}){opt.headers=Object.assign({'Authorization':'Bearer '+KEY,'Content-Type':'application/json'},opt.headers||{});
+ const r=await fetch(path,opt); const ct=r.headers.get('content-type')||''; const body=ct.includes('json')?await r.json():await r.text();
+ if(!r.ok) throw new Error((body.error&&body.error.message)||body||r.status); return body;}
+async function signin(){KEY=$('key').value.trim()||KEY; try{ME=await api('/portal/api/me'); try{localStorage.setItem('portico-key',KEY)}catch{} show()}catch(e){$('loginErr').textContent=e.message}}
+function money(c){return Object.entries(c||{}).map(([k,v])=>`${v.toFixed(4)} ${k}`).join(' + ')||'—'}
+function show(){ $('login').hidden=true; $('app').hidden=false;
+ const p=ME.principal; $('who').innerHTML=`${esc(p.name)} · ${esc(p.groups.join(', '))} ${p.admin?'<span class=pill>admin</span>':''} <button class=ghost onclick="KEY='';try{localStorage.removeItem('portico-key')}catch{};location.reload()">Sign out</button>`;
+ $('adminTab').hidden=!p.admin; renderCaps(); renderConnect();
+ const ms=ME.capabilities.filter(c=>c.kind==='model'&&c.entitled&&c.available); $('chatModel').innerHTML=ms.map(c=>`<option>${esc(c.name)}</option>`).join('');
+ if(location.hash.startsWith('#connect-')) tab('connect'); }
+function renderCaps(){ $('caps').innerHTML=ME.capabilities.map(c=>{
+  const tags=[]; tags.push(c.entitled?'<span class=tag>granted</span>':'<span class="tag no">not granted</span>');
+  if(!c.available) tags.push(`<span class="tag no">not configured</span>`);
+  if(c.connected===false) tags.push(`<span class="tag no">connect your account</span>`); if(c.connected) tags.push('<span class=tag>connected</span>');
+  const lim=(c.limits||[]).map(l=>`<div class=muted style="font-size:12px;margin-top:6px">${esc(l.dim)}: ${l.used} / ${l.per_day} today</div><div class=bar><i style="width:${Math.min(100,100*l.used/l.per_day)}%"></i></div>`).join('');
+  return `<div class="cap ${c.entitled&&c.available?'':'off'}"><div class=k>${esc(c.kind)}</div><h4>${esc(c.name)}</h4><div class=muted style="font-size:12px">${esc(c.description||c.plugin)}</div>${tags.join('')}${lim}</div>`}).join(''); }
+function renderConnect(){ const u=ME.public_url;
+ $('snippets').innerHTML=`<p class=muted>Use your key in place of any vendor key. Model IDs look like <code>provider/model</code>.</p>
+ <h4>OpenAI-compatible clients and scripts</h4><pre>export OPENAI_BASE_URL=${esc(u)}/v1
+export OPENAI_API_KEY=${esc(KEY)}</pre>
+ <h4>Claude Code: add Portico's MCP endpoint</h4><pre>claude mcp add --transport http portico ${esc(u)}/mcp \\
+  --header "Authorization: Bearer ${esc(KEY)}"</pre>
+ <h4>Codex (~/.codex/config.toml)</h4><pre>[mcp_servers.portico]
+url = "${esc(u)}/mcp"
+http_headers = { Authorization = "Bearer ${esc(KEY)}" }</pre>
+ <h4>Cursor (.cursor/mcp.json)</h4><pre>{ "mcpServers": { "portico": { "url": "${esc(u)}/mcp", "headers": { "Authorization": "Bearer ${esc(KEY)}" } } } }</pre>`;
+ const per=ME.capabilities.filter(c=>c.credential==='per_user_oauth');
+ $('vault').innerHTML=per.length?per.map(c=>`<div class=row id="connect-${esc(c.plugin)}" style="margin:8px 0"><b style="min-width:160px">${esc(c.name)}</b>${c.connected?'<span class=tag>connected</span>':'<span class="tag no">not connected</span>'}
+  <input placeholder="paste your token (demo: any text)" id="tok-${esc(c.plugin)}" style="flex:1"><button onclick="setTok('${esc(c.plugin)}')">Save</button>${c.connected?`<button class=ghost onclick="delTok('${esc(c.plugin)}')">Disconnect</button>`:''}</div>`).join('')
+  +'<p class=muted style="font-size:13px">In production this is an OAuth sign-in; the demo stores a token you paste, in memory.</p>':'<p class=muted>No plugin needs your own account.</p>'; }
+async function setTok(id){await api('/portal/api/vault/'+id,{method:'PUT',body:JSON.stringify({token:$('tok-'+id).value})}); ME=await api('/portal/api/me'); show(); tab('connect')}
+async function delTok(id){await api('/portal/api/vault/'+id,{method:'DELETE'}); ME=await api('/portal/api/me'); show(); tab('connect')}
+async function chat(){const o=$('chatOut'); o.hidden=false; o.textContent='…'; try{const r=await api('/v1/chat/completions',{method:'POST',body:JSON.stringify({model:$('chatModel').value,messages:[{role:'user',content:$('chatMsg').value}]})}); o.textContent=r.choices[0].message.content+'\n\nusage: '+JSON.stringify(r.usage)}catch(e){o.textContent='Error: '+e.message}}
+async function search(){$('searchOut').innerHTML='…'; try{const r=await api('/v1/search',{method:'POST',body:JSON.stringify({query:$('q').value,max_results:3})}); $('searchOut').innerHTML=`<p class=muted>vendor: ${esc(r.vendor)}</p>`+r.results.map(x=>`<p><a href="${esc(x.url)}">${esc(x.title)}</a><br><span class=muted>${esc(x.content)}</span></p>`).join('')}catch(e){$('searchOut').innerHTML=`<p class=err>${esc(e.message)}</p>`}}
+async function image(){$('imgOut').innerHTML='…'; try{const r=await api('/v1/images/generations',{method:'POST',body:JSON.stringify({prompt:$('prompt').value})}); $('imgOut').innerHTML=r.data.map(d=>`<img class=gen src="${esc(d.url)}">`).join('')+`<span class=muted>vendor: ${esc(r.vendor)}</span>`}catch(e){$('imgOut').innerHTML=`<p class=err>${esc(e.message)}</p>`}}
+function table(rows,cols){if(!rows||!rows.length)return '<p class=muted>Nothing yet.</p>'; return '<table><tr>'+cols.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>`<td>${c[1](r)}</td>`).join('')+'</tr>').join('')+'</table>'}
+async function loadUsage(){const u=await api('/portal/api/usage');
+ $('myTotals').innerHTML=table(u.totals,[['Capability',r=>esc(r.capability)],['Calls',r=>r.calls],['Quantities',r=>esc(Object.entries(r.quantities).map(([k,v])=>k+' '+v).join(', '))],['Cost',r=>money(r.cost)]]);
+ $('myRecent').innerHTML=table(u.recent,[['Time',r=>new Date(r.time).toLocaleTimeString()],['Capability',r=>esc(r.capability)],['Plugin',r=>esc(r.plugin)],['Status',r=>r.status==='ok'?'ok':`<span class=err>${esc(r.status)}</span>`],['Detail',r=>esc(r.error||r.dims?.map(d=>d.dim+' '+d.quantity).join(', ')||'')],['ms',r=>r.latency_ms]]);}
+async function loadAdmin(){const u=await api('/admin/api/usage'), p=await api('/admin/api/plugins'), h=await api('/admin/api/hooks');
+ $('admUsers').innerHTML=table(u.by_user,[['User',r=>esc(r.user)],['Calls',r=>r.calls],['Cost',r=>money(r.cost)]]);
+ $('admPlugins').innerHTML=`<p class=muted>Catalog: ${esc(JSON.stringify(p.catalog))}</p>`+table(p.plugins,[['Plugin',r=>esc(r.id)],['Kind',r=>esc(r.kind)],['Adapter',r=>esc(r.adapter||r.upstream?.protocol||'')],['Status',r=>r.missing_secrets?`<span class=err>set ${esc(r.missing_secrets.join(', '))}</span>`:'ready'],['File',r=>`<span class=muted>${esc(r.file)}</span>`]]);
+ $('admHooks').innerHTML=table(h.sort((a,b)=>a.event.localeCompare(b.event)),[['Event',r=>esc(r.event)],['Mode',r=>esc(r.mode)],['Listeners',r=>esc((r.listeners||[]).join(', '))||'<span class=muted>none</span>']]);}
+function tab(t){document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); document.querySelectorAll('section[id^=t-]').forEach(s=>s.hidden=s.id!=='t-'+t);
+ if(t==='usage')loadUsage().catch(e=>$('myRecent').innerHTML=esc(e.message)); if(t==='admin')loadAdmin().catch(e=>$('admUsers').innerHTML=esc(e.message)); if(t==='catalog'&&KEY)api('/portal/api/me').then(m=>{ME=m;renderCaps()})}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$('key').addEventListener('keydown',e=>{if(e.key==='Enter')signin()});
+if(KEY){signin()}
+</script></body></html>

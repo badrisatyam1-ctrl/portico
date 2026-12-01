@@ -6,7 +6,38 @@ Portico is an open-source enterprise AI gateway. Models, web search, image gener
 
 [Website](https://caoergou.github.io/portico/) · [中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Plugin model](docs/plugin-model.md) · [Plugin manifest](docs/plugin-manifest.md)
 
-> **Status: vision stage.** This repository holds the design, not working code yet. Read it, open an issue, tell us what your company needs.
+> **Status: early demo.** A working Go gateway with mock and real vendors, Docker, Compose and a Helm chart. Not production-ready: state lives in one process and a local file.
+
+## Try the demo
+
+```bash
+docker compose up --build
+# open http://localhost:8080 and sign in with pk-alice-demo (admin), pk-bob-demo or pk-carol-demo
+```
+
+The demo runs without any vendor key: mock models, mock search, mock images, and a mock MCP server that shows which user token Portico injected. Add real vendors by setting the keys in `.env` (see `.env.example`).
+
+```bash
+# OpenAI-compatible chat, metered per user
+curl localhost:8080/v1/chat/completions -H "Authorization: Bearer pk-bob-demo" \
+  -d '{"model":"mock/echo","messages":[{"role":"user","content":"hi"}]}'
+
+# web-search@1: Portico picks the vendor and falls back
+curl localhost:8080/v1/search -H "Authorization: Bearer pk-bob-demo" -d '{"query":"ai gateway"}'
+
+# One MCP endpoint for every tool you are entitled to
+claude mcp add --transport http portico http://localhost:8080/mcp --header "Authorization: Bearer pk-alice-demo"
+```
+
+Other ways to run it:
+
+| | |
+|---|---|
+| From source | `make run` (Go 1.24) |
+| Kubernetes | `helm install portico deploy/helm/portico` |
+| Check config and plugins | `portico validate -config examples/demo/portico.yaml` |
+
+What the demo implements and what it does not is listed in [docs/demo.md](docs/demo.md).
 
 ## Why
 

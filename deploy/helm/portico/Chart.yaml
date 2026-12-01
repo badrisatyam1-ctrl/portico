@@ -1,0 +1,10 @@
+apiVersion: v2
+name: portico
+description: Open-source enterprise AI gateway — models, capability APIs, MCP servers and skills as plugins.
+type: application
+version: 0.1.0
+appVersion: "dev"
+home: https://github.com/caoergou/portico
+sources:
+  - https://github.com/caoergou/portico
+keywords: [ai-gateway, mcp, llm-gateway]

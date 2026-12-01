@@ -1,0 +1,13 @@
+Portico is installed.
+
+Reach it:
+{{- if .Values.ingress.enabled }}
+  {{ .Values.publicURL }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "portico.fullname" . }} 8080:{{ .Values.service.port }}
+  open http://localhost:8080   (set publicURL=http://localhost:8080 so connect snippets match)
+{{- end }}
+
+Sign in with a gateway key from your config (demo: pk-alice-demo).
+Plugins that need a key stay "not configured" until you set PORTICO_SECRET_* via secretEnv or existingSecret.
+The demo ledger lives in {{ if .Values.persistence.enabled }}a PVC{{ else }}an emptyDir and is lost on restart{{ end }}.

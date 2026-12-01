@@ -3,6 +3,8 @@
 id: image-seedream
 kind: tool
 category: image-generation@1
+adapter: seedream
+priority: 10
 name: Doubao Seedream 5.5
 upstream:
   url: https://ark.cn-beijing.volces.com/api/v3/images/generations

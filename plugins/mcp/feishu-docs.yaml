@@ -5,6 +5,7 @@ kind: mcp
 name: Feishu docs
 upstream:
   url: https://mcp.feishu.cn/mcp
+  allowed_tools_header: X-Lark-MCP-Allowed-Tools
 supply:
   oauth_app: { app_id: "…", app_secret: { secret: true } }
 credential: per_user_oauth

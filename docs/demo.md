@@ -1,0 +1,27 @@
+# What the demo does
+
+The demo is one Go binary. It shows the whole request path working end to end. It is not production-ready.
+
+## Implemented
+
+| Area | What works | Where |
+|---|---|---|
+| Identity | Gateway keys mapped to users and groups in `portico.yaml` | `internal/access` |
+| Entitlements | Capability patterns per group (`model:*`, `tool:web-search`, `mcp:<plugin>`), MCP tool groups (`read`, `write`) with default deny | `internal/access`, `internal/gateway/mcp_provider.go` |
+| Quota | Daily limits per group and dimension (`calls`, `tokens`, `output_image`, …); 429 when used up | `internal/access` |
+| Hooks | Event bus with dispatch modes (bail, serial, waterfall, emit) and disposers; entitlement, quota and metering are ordinary listeners | `internal/hooks` |
+| Plugins | YAML manifests loaded from directories, `${ENV}` expansion, secrets from `PORTICO_SECRET_<ID>_<FIELD>` | `internal/manifest` |
+| Models | OpenAI-compatible `/v1/chat/completions`, streaming, token usage captured from streams; `provider/model` IDs; model lists and list prices synced from models.dev | `internal/model`, `internal/catalog`, `internal/pricing` |
+| Categories | `web-search@1` (Tavily, mock) and `image-generation@1` (Seedream, mock) with priority order and fallback that rests a failing vendor | `internal/category` |
+| MCP | One Streamable HTTP endpoint aggregating category tools and upstream MCP servers; per-user token injection; allowed-tools header; `find_tools`/`call_tool` past 40 tools | `internal/mcp`, `internal/gateway/mcp_provider.go` |
+| Metering | One row per call with priced dimensions (flat, tiered, per-token), JSONL ledger, totals by user and capability | `internal/meter`, `internal/pricing` |
+| Portal | Catalog of what you may use, try-it panel, connect snippets for Claude Code, Codex, Cursor, usage, admin views | `internal/gateway/static` |
+| Deploy | 10 MB distroless image, Compose with a mock MCP server, Helm chart with ConfigMap, Secret, optional PVC and Ingress | `Dockerfile`, `docker-compose.yml`, `deploy/helm` |
+
+## Not yet
+
+- Anthropic Messages API (`/v1/messages`), so Claude Code cannot use Portico as its model endpoint yet. It can use the MCP endpoint.
+- OIDC sign-in for the portal (config field exists, not wired)
+- Real OAuth flows for per-user credentials (the demo stores a pasted token in memory)
+- A separate control plane, a database and shared quota counters. One replica only.
+- Skills catalog, sandboxes, WASM hooks, tool-description hashing, admin editing in the UI

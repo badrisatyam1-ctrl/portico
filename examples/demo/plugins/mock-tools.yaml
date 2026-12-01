@@ -1,0 +1,12 @@
+# Demo-only search vendor. Lower priority than real vendors, so Tavily is
+# tried first once its key is set, and this one catches the fallback.
+id: search-mock
+kind: tool
+category: web-search@1
+adapter: mock-search
+name: Mock search
+priority: 100
+meter:
+  - dim: call
+    price: { currency: CNY, per_unit: 0 }
+credential: org
