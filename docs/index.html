@@ -62,6 +62,7 @@ h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 12px;line-height:1.2}
 pre{margin:0;background:var(--code);color:var(--codefg);border-radius:14px;padding:20px;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;overflow-x:auto}
 .pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .pr .card h3{margin:0 0 6px;font-size:17px}.pr .card p{margin:0;font-size:15px;color:var(--mute)}
+.tiers{width:100%;border-collapse:collapse;font-size:15px}.tiers th,.tiers td{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left}.tiers th{background:var(--teal-soft)}.tiers tr:last-child td{border-bottom:0;color:var(--mute)}
 .rm{list-style:none;padding:0;margin:0;display:grid;gap:10px}.rm li{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
 .rm li::before{content:"○";color:var(--acc);margin-right:10px}
 .join{text-align:center}.join .sub{margin-inline:auto}
@@ -118,6 +119,9 @@ meter:
     price: { currency: USD, per_unit: 0.008 }
 credential: org
 defaults: { entitled: everyone, quota: { credits_per_day: 200 } }</pre></div></section>
+<section id="plugins"><h2 class="serif">Open to plugins, not to their mistakes</h2><p class="sub">A shared gateway sees every employee's requests and credentials. How open a plugin can be depends on who wrote it and what it can see.</p>
+<div class="tw card" style="padding:0;overflow-x:auto"><table class="tiers"><tr><th>Tier</th><th>Who writes it</th><th>Runs</th><th>Sees</th></tr><tr><td>Manifest</td><td>Admins</td><td>no code</td><td>its manifest</td></tr><tr><td>Adapter</td><td>Anyone, reviewed</td><td>own container, any language</td><td>one call and its one credential</td></tr><tr><td>Built-in hook</td><td>Core team</td><td>in the Go data plane</td><td>everything</td></tr><tr><td>Third-party hook · reserved</td><td>Anyone</td><td>WASM sandbox</td><td>only what the host hands it</td></tr></table></div>
+<p style="margin-top:18px"><a class="btn ghost" href="https://github.com/caoergou/portico/blob/main/docs/plugin-model.md">Plugin model, hooks and why Go →</a></p></section>
 <section><h2 class="serif">Design principles</h2><div class="pr" style="margin-top:24px"><div class="card"><h3>Everything is a plugin</h3><p>Even built-ins. Off means gone: nothing listed, nothing called.</p></div><div class="card"><h3>Standard edges</h3><p>OpenAI / Anthropic APIs, MCP, Agent Skills. Any client that speaks them works.</p></div><div class="card"><h3>Adapters out of process</h3><p>A misbehaving vendor adapter crashes alone, never the gateway.</p></div><div class="card"><h3>One meter for every unit</h3><p>Tokens, calls, images and seconds in one ledger. Chargeback is one query.</p></div><div class="card"><h3>Least privilege to the tool</h3><p>Read and write tools of an MCP server are granted separately.</p></div></div></section>
 <section id="roadmap"><h2 class="serif">Roadmap</h2><ul class="rm" style="margin-top:24px"><li>Data plane skeleton: OIDC login, gateway keys, model proxy, meter rows</li><li>Plugin manifest v1 and loader</li><li>Category interfaces: web-search@1, image-generation@1</li><li>Aggregated MCP endpoint with per-user OAuth injection</li><li>Skill catalog and distribution</li><li>Catalog portal and admin console</li><li>Sandboxes as a capability kind</li></ul></section>
 <section class="join"><h2 class="serif">The design is open</h2><p class="sub">Tell us what your company needs, or where the model breaks.</p><a class="btn primary" href="https://github.com/caoergou/portico/issues/new">Open an issue</a></section>

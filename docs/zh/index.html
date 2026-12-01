@@ -62,6 +62,7 @@ h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 12px;line-height:1.2}
 pre{margin:0;background:var(--code);color:var(--codefg);border-radius:14px;padding:20px;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;overflow-x:auto}
 .pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .pr .card h3{margin:0 0 6px;font-size:17px}.pr .card p{margin:0;font-size:15px;color:var(--mute)}
+.tiers{width:100%;border-collapse:collapse;font-size:15px}.tiers th,.tiers td{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left}.tiers th{background:var(--teal-soft)}.tiers tr:last-child td{border-bottom:0;color:var(--mute)}
 .rm{list-style:none;padding:0;margin:0;display:grid;gap:10px}.rm li{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
 .rm li::before{content:"○";color:var(--acc);margin-right:10px}
 .join{text-align:center}.join .sub{margin-inline:auto}
@@ -118,6 +119,9 @@ meter:
     price: { currency: USD, per_unit: 0.008 }
 credential: org
 defaults: { entitled: everyone, quota: { credits_per_day: 200 } }</pre></div></section>
+<section id="plugins"><h2 class="serif">对插件开放，但不为插件的错误买单</h2><p class="sub">共用的网关能看到所有员工的请求和凭证。插件能开放到什么程度，取决于谁写的、能看到什么。</p>
+<div class="tw card" style="padding:0;overflow-x:auto"><table class="tiers"><tr><th>层</th><th>谁能写</th><th>跑在哪</th><th>能看到什么</th></tr><tr><td>只写清单</td><td>管理员</td><td>不运行代码</td><td>只有清单</td></tr><tr><td>适配器</td><td>任何人，审核后上架</td><td>独立容器，任意语言</td><td>这一次调用和它的那一个凭证</td></tr><tr><td>内置钩子</td><td>核心团队</td><td>Go 数据面内</td><td>全部</td></tr><tr><td>第三方钩子 · 预留</td><td>任何人</td><td>WASM 沙箱</td><td>宿主给它的字段</td></tr></table></div>
+<p style="margin-top:18px"><a class="btn ghost" href="https://github.com/caoergou/portico/blob/main/docs/plugin-model.md">插件模型、钩子约定与为什么用 Go →</a></p></section>
 <section><h2 class="serif">设计原则</h2><div class="pr" style="margin-top:24px"><div class="card"><h3>一切皆插件</h3><p>内置功能也是。关掉就是没有：不列出，也不调用。</p></div><div class="card"><h3>边界用标准协议</h3><p>OpenAI／Anthropic API、MCP、Agent Skills，会说这些协议的客户端都能接。</p></div><div class="card"><h3>适配器在进程外</h3><p>某家厂商的适配器出问题只崩它自己，不拖垮网关。</p></div><div class="card"><h3>所有单位一本账</h3><p>token、次、张、秒记在一起，按部门分摊只要一次查询。</p></div><div class="card"><h3>最小权限到工具</h3><p>同一个 MCP 服务的只读和可写工具分开授权。</p></div></div></section>
 <section id="roadmap"><h2 class="serif">路线图</h2><ul class="rm" style="margin-top:24px"><li>数据面骨架：OIDC 登录、网关 key、模型代理、计量记录</li><li>插件清单 v1 与加载器</li><li>类目接口：web-search@1、image-generation@1</li><li>聚合 MCP 入口与按人 OAuth 注入</li><li>技能目录与分发</li><li>能力目录门户与管理后台</li><li>沙盒作为一类能力</li></ul></section>
 <section class="join"><h2 class="serif">设计是公开的</h2><p class="sub">告诉我们你的公司需要什么，或这个模型哪里不成立。</p><a class="btn primary" href="https://github.com/caoergou/portico/issues/new">提一个 issue</a></section>

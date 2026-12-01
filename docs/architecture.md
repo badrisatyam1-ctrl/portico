@@ -32,7 +32,7 @@ Portico is an OIDC relying party and nothing more on the identity side. People s
 
 ## Plugins
 
-A plugin is a manifest plus, when needed, an adapter. See [plugin-manifest.md](plugin-manifest.md).
+A plugin is a manifest plus, when needed, an adapter. See [plugin-manifest.md](plugin-manifest.md) for the manifest and [plugin-model.md](plugin-model.md) for trust tiers, hooks and service seams.
 
 | Kind of plugin | When | Where it runs |
 |---|---|---|
@@ -59,6 +59,10 @@ One MCP endpoint aggregates every MCP server a person is entitled to.
 - Past a threshold of tools, the endpoint offers `find_tools` and `call_tool` instead of listing everything, so agents without their own tool search don't fill their context.
 - Read and write tools are granted separately.
 - For servers that act as the employee, Portico injects the employee's own OAuth token from the vault on each call, in whatever form the upstream expects.
+- Tool annotations are treated as untrusted hints; admins own the read/write classification.
+- Tool descriptions are hashed at listing time; a changed description pulls the tool until reviewed.
+
+Details in [plugin-model.md](plugin-model.md#mcp-specifics).
 
 ## Skills
 

@@ -4,7 +4,7 @@
 
 Portico is an open-source enterprise AI gateway. Models, web search, image generation, MCP servers, agent skills, and later sandboxes are all **plugins**. The company buys each capability once. It then decides who may use it and meters every call. Employees find what they need in one catalog and connect it to their agent with one command.
 
-[Website](https://caoergou.github.io/portico/) · [中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Plugin manifest](docs/plugin-manifest.md)
+[Website](https://caoergou.github.io/portico/) · [中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Plugin model](docs/plugin-model.md) · [Plugin manifest](docs/plugin-manifest.md)
 
 > **Status: vision stage.** This repository holds the design, not working code yet. Read it, open an issue, tell us what your company needs.
 
@@ -81,7 +81,7 @@ Every call takes the same five steps: **identify the person → check entitlemen
 - **Data plane and control plane are separate programs.** The data plane holds no state and scales out. The control plane owns configuration, credentials and the ledger.
 - **Per-user credentials stay in the vault.** When an MCP server needs the employee's own OAuth token, Portico injects it on each call. The agent never sees it.
 
-More in [docs/architecture.md](docs/architecture.md).
+More in [docs/architecture.md](docs/architecture.md). How open plugins are, and why the data plane is Go: [docs/plugin-model.md](docs/plugin-model.md).
 
 ## A plugin, in one file
 

@@ -4,7 +4,7 @@
 
 Portico 是开源的企业 AI 网关。模型、网页搜索、生图、MCP 服务、agent 技能，以及之后的沙盒，都是**插件**。公司统一采购，统一决定谁能用，每次调用都计量。员工在一个目录里找到要用的能力，一条命令接进自己的 agent。
 
-[网站](https://caoergou.github.io/portico/zh/) · [English](README.md) · [架构](docs/architecture.md) · [插件清单](docs/plugin-manifest.md)
+[网站](https://caoergou.github.io/portico/zh/) · [English](README.md) · [架构](docs/architecture.md) · [插件模型](docs/plugin-model.md) · [插件清单](docs/plugin-manifest.md)
 
 > **现状：愿景阶段。** 仓库里是设计，还没有可运行的代码。欢迎读一读、提 issue，告诉我们你的公司需要什么。
 
@@ -52,7 +52,7 @@ Portico 是开源的企业 AI 网关。模型、网页搜索、生图、MCP 服�
 - **数据面与管理面分成两个程序**：数据面不存状态、可以横向扩；管理面管配置、凭证和账本。
 - **按人凭证留在保险箱**：MCP 服务需要员工本人的 OAuth 令牌时，Portico 在每次调用时注入，agent 看不到令牌。
 
-架构图与细节见 [docs/architecture.md](docs/architecture.md)，插件清单的三个完整例子见 [docs/plugin-manifest.md](docs/plugin-manifest.md)。
+插件按信任分层、数据面为什么用 Go，见 [docs/plugin-model.md](docs/plugin-model.md)（英文）。架构图与细节见 [docs/architecture.md](docs/architecture.md)，插件清单的三个完整例子见 [docs/plugin-manifest.md](docs/plugin-manifest.md)。
 
 ## 设计原则
 
