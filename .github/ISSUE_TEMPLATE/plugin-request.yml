@@ -1,0 +1,27 @@
+name: Plugin request
+description: A vendor, API or MCP server Portico should be able to describe
+labels: ["plugin-manifest"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [model, capability API, MCP server, skill, sandbox]
+    validations: { required: true }
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor or server
+      placeholder: e.g. Exa search, GitHub MCP server
+    validations: { required: true }
+  - type: textarea
+    id: docs
+    attributes:
+      label: Public docs
+      description: Links to the API reference and pricing page.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can write the manifest myself

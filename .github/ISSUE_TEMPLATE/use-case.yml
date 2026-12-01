@@ -1,0 +1,25 @@
+name: Use case
+description: Tell us how your team handles AI keys, MCP servers and skills today
+labels: ["use-case"]
+body:
+  - type: textarea
+    id: today
+    attributes:
+      label: How it works today
+      description: Which models, APIs, MCP servers and skills your team uses, and how people get access to them.
+    validations: { required: true }
+  - type: textarea
+    id: pain
+    attributes:
+      label: What hurts
+      description: Cost visibility, offboarding, credentials in config files, approvals, anything.
+    validations: { required: true }
+  - type: textarea
+    id: want
+    attributes:
+      label: What would make Portico useful to you
+  - type: input
+    id: size
+    attributes:
+      label: Team size (rough)
+      placeholder: e.g. 50 engineers, 300 employees

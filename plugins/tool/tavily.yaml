@@ -1,0 +1,22 @@
+# Source: https://docs.tavily.com/documentation/api-reference/endpoint/search, https://docs.tavily.com/documentation/api-credits
+# Read: 2026-12-01. Check the vendor before relying on endpoints or prices.
+id: search-tavily
+kind: tool
+category: web-search@1
+name: Tavily web search
+upstream:
+  url: https://api.tavily.com/search          # POST, Bearer tvly-…
+  map: { depth: search_depth, max_results: max_results, time_range: time_range,
+         include_domains: include_domains, include_usage: true }
+provides: { mcp_tool: web_search, rest: /v1/search, stand_in: web_search }
+supply:
+  api_key: { secret: true }
+  plan: { name: pay-as-you-go, free_monthly: 1000 }
+  egress: proxy-overseas
+  data_leaves_region: true
+meter:
+  - dim: credit
+    quantity: response.usage.credits          # basic = 1, advanced = 2
+    price: { currency: USD, per_unit: 0.008 }
+credential: org
+defaults: { entitled: everyone, quota: { credits_per_day: 200 } }

@@ -1,0 +1,21 @@
+name: Design feedback
+description: A flaw, gap or question in the design docs
+labels: ["design"]
+body:
+  - type: input
+    id: doc
+    attributes:
+      label: Which part
+      placeholder: e.g. docs/plugin-model.md, hook "capability/entitle"
+    validations: { required: true }
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Describe the problem before proposing a solution.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: Ideas or prior art
+      description: How another project solved it, with links if you have them.

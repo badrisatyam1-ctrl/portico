@@ -128,11 +128,24 @@ Three worked examples (a search API, an image API, and an MCP server with per-us
 
 ## Prior art and inspiration
 
-Portico borrows ideas from projects that solved parts of this problem well. [magpie](https://github.com/yetone/magpie) showed how to run search vendors, an MCP router and a skill router as plugins under one key limit, for one person's agents. The [Model Context Protocol](https://modelcontextprotocol.io) and [Agent Skills](https://agentskills.io) give the edges a common language. Many LLM and MCP gateways shaped how we think about routing and fallback.
+Portico borrows ideas from projects that solved parts of this problem well. [models.dev](https://models.dev) supplies model metadata and list prices. [magpie](https://github.com/yetone/magpie) showed how to run search vendors, an MCP router and a skill router as plugins under one key limit, for one person's agents. The [Model Context Protocol](https://modelcontextprotocol.io) and [Agent Skills](https://agentskills.io) give the edges a common language. Many LLM and MCP gateways shaped how we think about routing and fallback.
 
-## Contributing
+## Get involved
 
-The design is open. Open an issue with your use case, a capability your team needs, or a flaw in the model. Code contributions will be welcome once the skeleton lands.
+Portico is at the design stage, the cheapest time to change it, and you do not need to write Go to help.
+
+| You have | Do this |
+|---|---|
+| 5 minutes | [Share how your team handles AI access today](https://github.com/caoergou/portico/issues/new?template=use-case.yml) |
+| 15 minutes | [Point out a flaw in the design](https://github.com/caoergou/portico/issues/new?template=design-feedback.yml) |
+| 30 minutes | Write a manifest for a vendor or MCP server you use, in [`plugins/`](plugins/) |
+| An idea | Start a thread in [Discussions](https://github.com/caoergou/portico/discussions) |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](https://github.com/caoergou/portico/labels/good%20first%20issue).
+
+## Acknowledgments
+
+Portico stands on ideas from magpie, DeepSeek Harness and Cordis, models.dev, the Model Context Protocol, Agent Skills, ToolHive, OpenMeter and many gateways before it. What we took from each is in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
 
 ## License
 

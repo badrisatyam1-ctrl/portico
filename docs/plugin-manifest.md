@@ -8,6 +8,7 @@
 |---|---|
 | `id`, `kind`, `name` | Identity. `kind` is `model`, `tool`, `mcp`, `skill` or `sandbox` |
 | `category` | Optional, versioned (`web-search@1`). Declares which standard interface the plugin implements |
+| `catalog` | For models: the catalog to sync from (`models.dev`), the provider, and which models |
 | `upstream` | Upstream URL, model, field mapping, fixed parameters |
 | `provides` | How the capability is exposed: MCP tool, REST path, stand-in tool |
 | `supply` | What the company bought: secrets, plan and prepaid allowance, egress route, whether data leaves the region |
@@ -17,6 +18,16 @@
 | `oauth` | For per-user credentials: the OAuth provider and where to inject the token |
 | `tools` | For MCP servers: tool groups (`read`, `write`) that entitlements grant |
 | `defaults` | Default entitlement (`everyone`, `request-only`) and quota |
+
+## Model plugins and the models.dev catalog
+
+Model plugins do not hand-copy model lists, context limits or list prices. They point at [models.dev](https://models.dev), an open, community-maintained catalog of models across 300+ providers. Portico syncs it the way models.dev recommends for light clients: a small index with a content hash per provider, then only the provider files that changed.
+
+models.dev separates facts about a model (`models/<lab>/<model>`) from how a provider serves it (`providers/<provider>/models/<model>`: pricing, cache, reasoning controls). Portico follows the same split. The catalog says what a model is and what it lists at. `supply` says what your company actually pays: a contract price in `price_override` wins over the list price. Model IDs follow the catalog's `provider/model` form.
+
+The catalog's pricing is richer than a flat per-token price. It covers input, output, reasoning and cache tokens separately, plus time-of-day multipliers. Portico's meter takes that structure as is (`price: { from: catalog }`) and does not flatten it.
+
+Example: [plugins/model/deepseek.yaml](../plugins/model/deepseek.yaml).
 
 ## Example 1: a web search API (adapter, `web-search@1`)
 
@@ -110,3 +121,5 @@ defaults: { entitled: everyone, tools: read }
 - Buying is more than a price: free allowances, prepaid plans, egress routes and data residency all belong in `supply`.
 - Per-user credentials need an injection target, because each upstream wants the token in a different place.
 - Write tools need their own grant.
+
+All examples also live as files in [`plugins/`](../plugins/), where new ones are welcome.

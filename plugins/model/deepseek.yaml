@@ -1,0 +1,21 @@
+# Source: https://models.dev (provider "deepseek"), https://api-docs.deepseek.com
+# Read: 2026-12-01. Model list, limits and list prices come from the catalog at sync time.
+id: model-deepseek
+kind: model
+name: DeepSeek
+catalog:
+  source: models.dev
+  provider: deepseek            # model IDs become deepseek/<model>
+  models: "*"                   # or an explicit allowlist
+upstream:
+  url: https://api.deepseek.com
+  protocol: openai-chat
+supply:
+  api_key: { secret: true }
+  price_override: {}            # contract prices win over the catalog's list prices
+meter:
+  - dim: tokens                 # input, output, reasoning, cache read/write
+    quantity: response.usage
+    price: { from: catalog }    # includes time-of-day multipliers when the catalog has them
+credential: org
+defaults: { entitled: everyone }

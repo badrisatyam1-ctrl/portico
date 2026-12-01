@@ -1,0 +1,28 @@
+# Source: https://docs.volcengine.com/docs/ark/seedream-5-5?lang=zh, https://docs.volcengine.com/docs/ark/model-pricing?lang=zh
+# Read: 2026-12-01. Check the vendor before relying on endpoints or prices.
+id: image-seedream
+kind: tool
+category: image-generation@1
+name: Doubao Seedream 5.5
+upstream:
+  url: https://ark.cn-beijing.volces.com/api/v3/images/generations
+  model: doubao-seedream-5-5-261028
+  map: { prompt: prompt, size: size, reference_images: image, output_format: output_format }
+  fixed: { response_format: url, watermark: false }
+provides: { mcp_tool: generate_image, rest: /v1/images/generations }
+supply:
+  api_key: { secret: true }
+  egress: direct
+  data_leaves_region: false
+meter:
+  - dim: input_image
+    quantity: count(request.reference_images)
+    price: { currency: CNY, per_unit: 0.05 }
+  - dim: output_image
+    quantity: count(response.data)
+    price:
+      currency: CNY
+      tiers: [ { max_pixels: 2.61e6, per_unit: 0.13 }, { max_pixels: 4.63e6, per_unit: 0.23 } ]
+post: { rehost: object-storage }
+credential: org
+defaults: { entitled: request-only, quota: { output_image_per_month: 300 } }

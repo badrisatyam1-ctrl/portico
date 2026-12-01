@@ -75,11 +75,24 @@ Portico 是开源的企业 AI 网关。模型、网页搜索、生图、MCP 服�
 
 ## 参考与致谢
 
-[magpie](https://github.com/yetone/magpie) 展示了怎么把搜索厂商、MCP 路由和技能路由做成插件，放在同一道 key 限额之下，不过它服务的是一个人的 agent。[Model Context Protocol](https://modelcontextprotocol.io) 与 [Agent Skills](https://agentskills.io) 让边界有了共同语言。许多 LLM 网关和 MCP 网关影响了我们对路由与兜底的设计。
+[models.dev](https://models.dev) 提供模型信息与标价。[magpie](https://github.com/yetone/magpie) 展示了怎么把搜索厂商、MCP 路由和技能路由做成插件，放在同一道 key 限额之下，不过它服务的是一个人的 agent。[Model Context Protocol](https://modelcontextprotocol.io) 与 [Agent Skills](https://agentskills.io) 让边界有了共同语言。许多 LLM 网关和 MCP 网关影响了我们对路由与兜底的设计。
 
 ## 参与
 
-设计是公开的。欢迎提 issue：你的使用场景、团队需要的能力，或这个模型的漏洞。骨架代码落地后欢迎代码贡献。
+现在是设计阶段，改起来成本最低，不会写 Go 也能帮忙：
+
+| 你有 | 可以做 |
+|---|---|
+| 5 分钟 | [说说你们团队现在怎么管 AI 的使用](https://github.com/caoergou/portico/issues/new?template=use-case.yml) |
+| 15 分钟 | [指出设计里的漏洞](https://github.com/caoergou/portico/issues/new?template=design-feedback.yml) |
+| 30 分钟 | 为你用的厂商或 MCP 服务写一份清单，放进 [`plugins/`](plugins/) |
+| 一个想法 | 到 [Discussions](https://github.com/caoergou/portico/discussions) 开个话题 |
+
+详见 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）和 [good first issue](https://github.com/caoergou/portico/labels/good%20first%20issue)。issue 用中文也可以。
+
+## 致谢
+
+Portico 借鉴了 magpie、DeepSeek Harness 与 Cordis、models.dev、Model Context Protocol、Agent Skills、ToolHive、OpenMeter 以及许多前人的网关。从每个项目学到了什么，见 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)（英文）。
 
 ## 许可证
 

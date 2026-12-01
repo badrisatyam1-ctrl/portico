@@ -1,0 +1,21 @@
+# Source: https://open.feishu.cn/document/mcp_open_tools/developers-call-remote-mcp-server?lang=zh-CN
+# Read: 2026-12-01. Check the vendor before relying on endpoints or prices.
+id: mcp-feishu-docs
+kind: mcp
+name: Feishu docs
+upstream:
+  url: https://mcp.feishu.cn/mcp
+supply:
+  oauth_app: { app_id: "…", app_secret: { secret: true } }
+credential: per_user_oauth
+oauth:
+  provider: feishu
+  inject: { header: X-Lark-MCP-UAT }
+tools:
+  read:  [search-user, get-user, fetch-file, search-doc, fetch-doc, list-docs, get-comments]
+  write: [create-doc, update-doc, add-comments]
+meter:
+  - dim: call
+    quantity: 1
+    price: { currency: CNY, per_unit: 0 }
+defaults: { entitled: everyone, tools: read }
