@@ -458,3 +458,27 @@ func TestProviderRoutingAndFallback(t *testing.T) {
 		t.Fatalf("ledger: failed=%d ok=%d", failed, ok)
 	}
 }
+
+func TestPrometheusMetrics(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/v1/chat/completions", "kb", map[string]any{"model": "mock/echo", "messages": []any{map[string]any{"role": "user", "content": "hello"}}})
+	e.do("POST", "/v1/images/generations", "kb", map[string]any{"prompt": "x"}) // bob is not entitled: denied
+	resp, err := http.Get(e.srv.URL + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	body := string(b)
+	for _, want := range []string{
+		`portico_requests_total{kind="model",capability="model:mock/echo",plugin="model-mock",status="ok"} 1`,
+		`portico_requests_total{kind="tool",capability="tool:image-generation",plugin="",status="denied"} 1`,
+		`portico_gen_ai_tokens_total{gen_ai_provider_name="mock",gen_ai_request_model="echo",gen_ai_token_type="input"}`,
+		`portico_cost_total{currency="USD",kind="model",plugin="model-mock"}`,
+		`portico_request_duration_seconds_count{kind="model"} 1`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %s in:\n%s", want, body)
+		}
+	}
+}

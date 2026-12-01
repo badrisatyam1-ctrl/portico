@@ -47,6 +47,7 @@ type Gateway struct {
 	upstreams map[string]*mcp.Upstream
 	skills    map[string]*skills.Skill // plugin id -> loaded skill folder
 	toolCache sync.Map // credKey -> cachedTools
+	metrics   *metrics
 	mcpServer *mcp.Server
 }
 
@@ -72,6 +73,7 @@ func New(cfg *config.Config, plugins []*manifest.Manifest, ledger *meter.Ledger,
 	g := &Gateway{
 		Cfg: cfg, Access: access.New(cfg), Ledger: ledger, Catalog: cat,
 		Router: category.NewRouter(), Bus: hooks.New(), upstreams: map[string]*mcp.Upstream{},
+		metrics: newMetrics(),
 	}
 	g.SetPlugins(plugins)
 	g.installBuiltins()
@@ -132,6 +134,10 @@ func (g *Gateway) installBuiltins() {
 	g.Bus.On(hooks.QuotaReserve, "builtin/budget", 90, func(_ context.Context, p any) (any, error) {
 		c := p.(*Call)
 		return nil, g.checkBudget(c.Principal)
+	})
+	g.Bus.On(hooks.MeterRecord, "builtin/metrics", 50, func(_ context.Context, p any) (any, error) {
+		g.metrics.observe(p.(*Call))
+		return nil, nil
 	})
 	g.Bus.On(hooks.MeterRecord, "builtin/ledger", 100, func(_ context.Context, p any) (any, error) {
 		c := p.(*Call)
@@ -306,6 +312,7 @@ func (g *Gateway) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ready")) })
+	mux.Handle("GET /metrics", g.metrics)
 
 	mux.HandleFunc("GET /v1/models", g.auth(g.handleModels))
 	mux.HandleFunc("POST /v1/chat/completions", g.auth(g.handleChat))

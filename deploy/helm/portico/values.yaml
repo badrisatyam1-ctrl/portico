@@ -59,6 +59,14 @@ service:
   type: ClusterIP
   port: 80
 
+# Prometheus metrics at /metrics on the gateway port.
+metrics:
+  podAnnotations: true       # prometheus.io/scrape annotations on the pod
+  serviceMonitor:
+    enabled: false           # needs the Prometheus Operator CRDs
+    interval: 30s
+    labels: {}
+
 ingress:
   enabled: false
   className: ""

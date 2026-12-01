@@ -3,6 +3,7 @@ kind: Service
 metadata:
   name: {{ include "portico.fullname" . }}
   labels: {{- include "portico.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
 spec:
   type: {{ .Values.service.type }}
   selector: {{- include "portico.selector" . | nindent 4 }}
